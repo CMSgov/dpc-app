@@ -258,7 +258,7 @@ public class GroupResource {
                 .requestingIP(requestingIP)
                 .requestUrl(requestUrl)
                 .exportSource(JobQueueBatch.EXTERNAL_EXPORT_SOURCE)
-                .exportVersion("V3")
+                .exportVersion(JobQueueBatch.V3)
                 .groupID(groupID)
                 .isBulk(true)
                 .build();

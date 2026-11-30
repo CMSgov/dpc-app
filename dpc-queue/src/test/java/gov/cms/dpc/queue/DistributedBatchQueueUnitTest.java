@@ -85,7 +85,7 @@ class DistributedBatchQueueUnitTest extends AbstractMultipleDAOTest {
                 .requestUrl("reqUrl")
                 .isBulk(true)
                 .exportSource(JobQueueBatch.EXTERNAL_EXPORT_SOURCE)
-                .exportVersion("V3")
+                .exportVersion(JobQueueBatch.V3)
                 .build();
 
         Transaction transaction = session.beginTransaction();
@@ -124,7 +124,7 @@ class DistributedBatchQueueUnitTest extends AbstractMultipleDAOTest {
                 .requestUrl("reqUrl")
                 .isBulk(true)
                 .exportSource(JobQueueBatch.EXTERNAL_EXPORT_SOURCE)
-                .exportVersion("V3")
+                .exportVersion(JobQueueBatch.V3)
                 .build();
 
         Transaction transaction = session.beginTransaction();
@@ -205,7 +205,7 @@ class DistributedBatchQueueUnitTest extends AbstractMultipleDAOTest {
                 .requestUrl("reqUrl")
                 .isBulk(true)
                 .exportSource(JobQueueBatch.EXTERNAL_EXPORT_SOURCE)
-                .exportVersion("V3")
+                .exportVersion(JobQueueBatch.V3)
                 .build();
 
         Transaction transaction = session.beginTransaction();

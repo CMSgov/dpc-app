@@ -17,7 +17,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-import static gov.cms.dpc.queue.models.JobQueueBatch.INTERNAL_EXPORT_SOURCE;
+import static gov.cms.dpc.queue.models.JobQueueBatch.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 @SuppressWarnings("OptionalGetWithoutIsPresent")
@@ -84,7 +84,7 @@ class JobQueueBatchTest {
     void testDefaultExportFields() {
         final var job = createJobQueueBatch();
         assertEquals(INTERNAL_EXPORT_SOURCE, job.getExportSource());
-        assertEquals("V1", job.getExportVersion());
+        assertEquals(V1, job.getExportVersion());
         assertTrue(job.getGroupID().isEmpty());
     }
 
@@ -92,8 +92,8 @@ class JobQueueBatchTest {
     void testV3ConstructorFields() {
         final var job = createV3JobQueueBatch();
         assertEquals(groupID, job.getGroupID().get());
-        assertEquals(JobQueueBatch.EXTERNAL_EXPORT_SOURCE, job.getExportSource());
-        assertEquals("V3", job.getExportVersion());
+        assertEquals(EXTERNAL_EXPORT_SOURCE, job.getExportSource());
+        assertEquals(V3, job.getExportVersion());
     }
 
     @Test
@@ -446,8 +446,8 @@ class JobQueueBatchTest {
                 .transactionTime(OffsetDateTime.now(ZoneOffset.UTC))
                 .isBulk(true)
                 .groupID(groupID)
-                .exportSource(JobQueueBatch.EXTERNAL_EXPORT_SOURCE)
-                .exportVersion("V3")
+                .exportSource(EXTERNAL_EXPORT_SOURCE)
+                .exportVersion(V3)
                 .build();
     }
 
@@ -498,8 +498,8 @@ class JobQueueBatchTest {
             var job1 = builder.build();
             var job2 = builder
                     .groupID(groupID)
-                    .exportSource(JobQueueBatch.EXTERNAL_EXPORT_SOURCE)
-                    .exportVersion("V3")
+                    .exportSource(EXTERNAL_EXPORT_SOURCE)
+                    .exportVersion(V3)
                     .build();
             job1.submitTime = timestamp;
             job2.submitTime = timestamp;
