@@ -468,7 +468,7 @@ class DataResourceUnitTest {
         final StaticAuthFilter staticFilter = new StaticAuthFilter(new StaticAuthenticator());
 
         return APITestHelpers.buildResourceExtension(ctx,
-                Collections.singletonList(new BaseResource(null, dataResource, null, null, null, null, null, null)),
+                Collections.singletonList(new BaseResource(null, dataResource, null, null, null, null, null, null, null)),
                 List.of(staticFilter,
                         new HttpRangeHeaderParamConverterProvider(),
                         new ChecksumConverterProvider(),
