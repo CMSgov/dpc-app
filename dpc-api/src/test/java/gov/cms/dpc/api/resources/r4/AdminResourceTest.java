@@ -2,7 +2,6 @@ package gov.cms.dpc.api.resources.r4;
 
 import ca.uhn.fhir.context.FhirContext;
 import ca.uhn.fhir.rest.client.api.IGenericClient;
-import gov.cms.dpc.api.APITestHelpers;
 import gov.cms.dpc.api.AbstractSecureApplicationTest;
 import gov.cms.dpc.fhir.DPCIdentifierSystem;
 import gov.cms.dpc.testing.APIAuthHelpers;
@@ -19,6 +18,7 @@ import java.net.URISyntaxException;
 import java.net.URL;
 import java.util.*;
 
+import static gov.cms.dpc.api.v1.APITestHelpers.ORGANIZATION_NPI;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 public class AdminResourceTest extends AbstractSecureApplicationTest{
@@ -47,7 +47,7 @@ public class AdminResourceTest extends AbstractSecureApplicationTest{
         IGenericClient client = APIAuthHelpers.buildAdminClient(fhirContext, getAdminResourceURL(), GOLDEN_MACAROON, false);
 
         Map<String, List<String>> searchParams = new HashMap<>();
-        searchParams.put("npis", Collections.singletonList(DPCIdentifierSystem.NPPES.getSystem() + "|" + APITestHelpers.ORGANIZATION_NPI));
+        searchParams.put("npis", Collections.singletonList(DPCIdentifierSystem.NPPES.getSystem() + "|" + ORGANIZATION_NPI));
 
         final Bundle orgBundle = client
                 .search()
@@ -61,7 +61,7 @@ public class AdminResourceTest extends AbstractSecureApplicationTest{
         assertEquals(1, orgs.size());
 
         Organization org = (Organization) orgs.getFirst().getResource();
-        assertEquals(APITestHelpers.ORGANIZATION_NPI, org.getIdentifierFirstRep().getValue());
+        assertEquals(ORGANIZATION_NPI, org.getIdentifierFirstRep().getValue());
     }
 
     @Override
