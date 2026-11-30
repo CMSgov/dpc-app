@@ -4,6 +4,10 @@ import ca.uhn.fhir.rest.api.MethodOutcome;
 import ca.uhn.fhir.rest.client.api.IGenericClient;
 import ca.uhn.fhir.rest.gclient.IReadExecutable;
 import ca.uhn.fhir.rest.server.exceptions.ResourceNotFoundException;
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.google.common.net.HttpHeaders;
 import gov.cms.dpc.api.DPCAPIConfiguration;
 import gov.cms.dpc.api.auth.OrganizationPrincipal;
@@ -21,8 +25,10 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.ws.rs.BadRequestException;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Response;
+import org.apache.hc.core5.http.HttpStatus;
 import org.hl7.fhir.dstu3.model.Organization;
 import org.hl7.fhir.r4.model.*;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -31,12 +37,14 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Answers;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
+import org.slf4j.LoggerFactory;
 
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import static gov.cms.dpc.fhir.FHIRMediaTypes.FHIR_JSON;
@@ -73,10 +81,24 @@ public class GroupResourceUnitTest {
 
     GroupResource resource;
 
+    Logger groupResourceLogger;
+    ListAppender<ILoggingEvent> logAppender;
+
     @BeforeEach
     void setUp() {
         openMocks(this);
         resource = new GroupResource(mockDataService, BASE_URL, attributionClient, oneEcosystemClient, config);
+
+        groupResourceLogger = (Logger) LoggerFactory.getLogger(GroupResource.class);
+        logAppender = new ListAppender<>();
+        logAppender.start();
+        groupResourceLogger.addAppender(logAppender);
+    }
+
+    @AfterEach
+    void tearDown() {
+        groupResourceLogger.detachAppender(logAppender);
+        logAppender.stop();
     }
 
     private void stubOrgAndProviderNpi(OrganizationPrincipal organizationPrincipal, Group group) {
@@ -96,6 +118,21 @@ public class GroupResourceUnitTest {
         IReadExecutable<org.hl7.fhir.dstu3.model.Organization> orgReadExec = mock(IReadExecutable.class);
         when(attributionSTU3Client.read().resource(org.hl7.fhir.dstu3.model.Organization.class).withId(orgId.toString()).encodedJson()).thenReturn(orgReadExec);
         when(orgReadExec.execute()).thenReturn(organization);
+    }
+
+    private void checkLog(Level level, String metric, String orgId, String orgNpi, int statusCode) {
+        ILoggingEvent event = logAppender.list.stream()
+                .filter(e -> e.getFormattedMessage().contains("dpcMetric=exportRequest"))
+                .toList()
+                .getLast();
+        String expectedPattern = "^dpcMetric=" + metric
+                + ",orgId=" + Pattern.quote(orgId)
+                + ",orgNpi=" + Pattern.quote(orgNpi)
+                + ",statusCode=" + statusCode
+                + ",requestTime=.+$";
+
+        assertEquals(level, event.getLevel());
+        assertTrue(event.getFormattedMessage().matches(expectedPattern));
     }
 
     @Test
@@ -248,7 +285,8 @@ public class GroupResourceUnitTest {
     @Test
     void testExportWithValidSinceParam() {
         Organization organization = new Organization();
-        organization.setId(UUID.randomUUID().toString());
+        String orgId = UUID.randomUUID().toString();
+        organization.setId(orgId);
         OrganizationPrincipal organizationPrincipal = new OrganizationPrincipal(organization);
 
         String groupId = UUID.randomUUID().toString();
@@ -258,6 +296,7 @@ public class GroupResourceUnitTest {
         group.addMember().setEntity(new Reference("Patient/" + UUID.randomUUID()));
 
         stubOrgAndProviderNpi(organizationPrincipal, group);
+        String orgNPI = organization.getIdentifierFirstRep().getValue();
 
         when(attributionClient.getRoster(UUID.fromString(groupId))).thenReturn(group);
 
@@ -273,14 +312,17 @@ public class GroupResourceUnitTest {
         String since = "2020-05-26T16:43:01.780Z";
         Response response = resource.export(organizationPrincipal, groupId, RESOURCE_TYPES, FHIRMediaTypes.NDJSON, since, "respond-async", request);
         assertEquals(Response.Status.ACCEPTED.getStatusCode(), response.getStatus(), "Expected ACCEPTED response code");
+        checkLog(Level.INFO, "exportRequestSent", orgId, orgNPI, 202);
 
         since = "2020-05-26T16:43:01.780+10:00";
         response = resource.export(organizationPrincipal, groupId, RESOURCE_TYPES, FHIRMediaTypes.NDJSON, since, "respond-async", request);
         assertEquals(Response.Status.ACCEPTED.getStatusCode(), response.getStatus(), "Expected ACCEPTED response code");
+        checkLog(Level.INFO, "exportRequestSent", orgId, orgNPI, 202);
 
         since = OffsetDateTime.now(ZoneId.of("America/Puerto_Rico")).minusSeconds(5).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME);
         response = resource.export(organizationPrincipal, groupId, RESOURCE_TYPES, FHIRMediaTypes.NDJSON, since, "respond-async", request);
         assertEquals(Response.Status.ACCEPTED.getStatusCode(), response.getStatus(), "Expected ACCEPTED response code");
+        checkLog(Level.INFO, "exportRequestSent", orgId, orgNPI, 202);
 
         verify(request, times(3)).getHeader(HttpHeaders.X_FORWARDED_FOR);
         verify(request, times(3)).getRemoteAddr();
@@ -343,7 +385,8 @@ public class GroupResourceUnitTest {
     @Test
     void testOutputFormatSetting() {
         Organization organization = new Organization();
-        organization.setId(UUID.randomUUID().toString());
+        UUID orgId = UUID.randomUUID();
+        organization.setId(orgId.toString());
         OrganizationPrincipal organizationPrincipal = new OrganizationPrincipal(organization);
 
         String groupId = UUID.randomUUID().toString();
@@ -352,6 +395,7 @@ public class GroupResourceUnitTest {
         fakeGroup.addMember().setEntity(new Reference("Patient/" + UUID.randomUUID()));
 
         stubOrgAndProviderNpi(organizationPrincipal, fakeGroup);
+        String orgNpi = organizationPrincipal.getOrganization().getIdentifierFirstRep().getValue();
 
         when(attributionClient.getRoster(any(UUID.class))).thenReturn(fakeGroup);
 
@@ -367,12 +411,15 @@ public class GroupResourceUnitTest {
 
         assertDoesNotThrow(() ->
                 resource.export(organizationPrincipal, groupId, "Coverage", FHIRMediaTypes.APPLICATION_NDJSON, "2017-01-01T00:00:00Z", "respond-async", request));
+        checkLog(Level.INFO, "exportRequestSent", orgId.toString(), orgNpi, 202);
 
         assertDoesNotThrow(() ->
                 resource.export(organizationPrincipal, groupId, "Coverage", FHIRMediaTypes.FHIR_NDJSON, "2017-01-01T00:00:00Z", "respond-async", request));
+        checkLog(Level.INFO, "exportRequestSent", orgId.toString(), orgNpi, 202);
 
         assertDoesNotThrow(() ->
                 resource.export(organizationPrincipal, groupId, "Coverage", FHIRMediaTypes.NDJSON, "2017-01-01T00:00:00Z", "respond-async", request));
+        checkLog(Level.INFO, "exportRequestSent", orgId.toString(), orgNpi, 202);
 
         assertThrows(BadRequestException.class, () ->
                 resource.export(organizationPrincipal, groupId, "Coverage", FHIR_JSON, "2017-01-01T00:00:00Z", "respond-async", request));
@@ -411,5 +458,39 @@ public class GroupResourceUnitTest {
         String since = "2020-05-26T16:43:01.780Z";
         assertThrows(WebApplicationException.class, () ->
                 resource.export(organizationPrincipal, groupId, null, FHIRMediaTypes.NDJSON, since, "respond-async", request));
+    }
+
+    @Test
+    void testExportLogsErrorOnNonAcceptedResponse() {
+        Organization organization = new Organization();
+        UUID orgId = UUID.randomUUID();
+        organization.setId(orgId.toString());
+        OrganizationPrincipal organizationPrincipal = new OrganizationPrincipal(organization);
+
+        String groupId = UUID.randomUUID().toString();
+
+        Group group = new Group();
+        group.setId(groupId);
+        group.addMember().setEntity(new Reference("Patient/" + UUID.randomUUID()));
+
+        stubOrgAndProviderNpi(organizationPrincipal, group);
+        String orgNpi = organizationPrincipal.getOrganization().getIdentifierFirstRep().getValue();
+
+        when(attributionClient.getRoster(UUID.fromString(groupId))).thenReturn(group);
+
+        Bundle patients = new Bundle();
+        patients.addEntry(new Bundle.BundleEntryComponent().setResource(APITestHelpers.createPatientWithMbi("9S79A00AA00")));
+        when(attributionClient.getAttributedPatients(UUID.fromString(groupId), true)).thenReturn(patients);
+
+        when(oneEcosystemClient.export(any())).thenReturn(new OneEcosystemExportResponse(500, null));
+
+        when(request.getRequestURL()).thenReturn(new StringBuffer("http://localhost:3002/v3/Group/" + groupId + "/$export"));
+
+        String since = "2020-05-26T16:43:01.780Z";
+        WebApplicationException exception = assertThrows(WebApplicationException.class, () ->
+                resource.export(organizationPrincipal, groupId, RESOURCE_TYPES, FHIRMediaTypes.NDJSON, since, "respond-async", request));
+        assertEquals(HttpStatus.SC_BAD_GATEWAY, exception.getResponse().getStatus(), "Expected a 502 when BCDA does not return 202");
+
+        checkLog(Level.ERROR, "exportRequestFailed", orgId.toString(), orgNpi, 500);
     }
 }

@@ -240,10 +240,16 @@ public class GroupResource {
 
         // Send export request to shared backend
         final OneEcosystemExportRequest exportRequest = new OneEcosystemExportRequest(attributedMbis, sinceInstant, resourceNames, null);
+        final String requestTime = SplunkTimestamp.getSplunkTimestamp();
         final OneEcosystemExportResponse exportResponse = this.oneEcosystemClient.export(exportRequest);
         if (exportResponse.statusCode() != 202) {
+            logger.error("dpcMetric=exportRequestFailed,orgId={},orgNpi={},statusCode={},requestTime={}",
+                    orgID, orgNPI, exportResponse.statusCode(), requestTime);
             throw new WebApplicationException("Unable to start export job", HttpStatus.SC_BAD_GATEWAY);
         }
+
+        logger.info("dpcMetric=exportRequestSent,orgId={},orgNpi={},statusCode={},requestTime={}",
+                orgID, orgNPI, exportResponse.statusCode(), requestTime);
         final UUID jobId = extractJobId(exportResponse.contentLocation());
 
         final boolean isSmoke = config.getLookBackExemptOrgs().contains(orgID.toString());
