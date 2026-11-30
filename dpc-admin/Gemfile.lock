@@ -549,7 +549,6 @@ DEPENDENCIES
   lograge
   luhnacy (~> 0.2.1)
   macaroons
-  mail (~> 2.9.1)
   net-imap (>= 0.5.14)
   newrelic_rpm (~> 8.10)
   nokogiri (>= 1.19.3)
@@ -565,8 +564,6 @@ DEPENDENCIES
   rack-session (>= 2.1.1)
   rails-controller-testing
   railties (~> 8.1.4)
-  rbnacl
-  rbnacl-libsodium
   rexml (>= 3.4.2)
   rspec-rails
   rubocop
