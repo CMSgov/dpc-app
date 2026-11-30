@@ -9,6 +9,7 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.google.common.net.HttpHeaders;
+import gov.cms.dpc.api.APIHelpers;
 import gov.cms.dpc.api.DPCAPIConfiguration;
 import gov.cms.dpc.api.auth.OrganizationPrincipal;
 import gov.cms.dpc.api.r4.APITestHelpers;
@@ -296,7 +297,7 @@ public class GroupResourceUnitTest {
         group.addMember().setEntity(new Reference("Patient/" + UUID.randomUUID()));
 
         stubOrgAndProviderNpi(organizationPrincipal, group);
-        String orgNPI = organization.getIdentifierFirstRep().getValue();
+        String orgNpi = APIHelpers.getOrganizationNPI(organizationPrincipal).get();
 
         when(attributionClient.getRoster(UUID.fromString(groupId))).thenReturn(group);
 
@@ -312,17 +313,17 @@ public class GroupResourceUnitTest {
         String since = "2020-05-26T16:43:01.780Z";
         Response response = resource.export(organizationPrincipal, groupId, RESOURCE_TYPES, FHIRMediaTypes.NDJSON, since, "respond-async", request);
         assertEquals(Response.Status.ACCEPTED.getStatusCode(), response.getStatus(), "Expected ACCEPTED response code");
-        checkLog(Level.INFO, "exportRequestSent", orgId, orgNPI, 202);
+        checkLog(Level.INFO, "exportRequestSent", orgId, orgNpi, 202);
 
         since = "2020-05-26T16:43:01.780+10:00";
         response = resource.export(organizationPrincipal, groupId, RESOURCE_TYPES, FHIRMediaTypes.NDJSON, since, "respond-async", request);
         assertEquals(Response.Status.ACCEPTED.getStatusCode(), response.getStatus(), "Expected ACCEPTED response code");
-        checkLog(Level.INFO, "exportRequestSent", orgId, orgNPI, 202);
+        checkLog(Level.INFO, "exportRequestSent", orgId, orgNpi, 202);
 
         since = OffsetDateTime.now(ZoneId.of("America/Puerto_Rico")).minusSeconds(5).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME);
         response = resource.export(organizationPrincipal, groupId, RESOURCE_TYPES, FHIRMediaTypes.NDJSON, since, "respond-async", request);
         assertEquals(Response.Status.ACCEPTED.getStatusCode(), response.getStatus(), "Expected ACCEPTED response code");
-        checkLog(Level.INFO, "exportRequestSent", orgId, orgNPI, 202);
+        checkLog(Level.INFO, "exportRequestSent", orgId, orgNpi, 202);
 
         verify(request, times(3)).getHeader(HttpHeaders.X_FORWARDED_FOR);
         verify(request, times(3)).getRemoteAddr();
@@ -395,7 +396,7 @@ public class GroupResourceUnitTest {
         fakeGroup.addMember().setEntity(new Reference("Patient/" + UUID.randomUUID()));
 
         stubOrgAndProviderNpi(organizationPrincipal, fakeGroup);
-        String orgNpi = organizationPrincipal.getOrganization().getIdentifierFirstRep().getValue();
+        String orgNpi = APIHelpers.getOrganizationNPI(organizationPrincipal).get();
 
         when(attributionClient.getRoster(any(UUID.class))).thenReturn(fakeGroup);
 
@@ -474,7 +475,7 @@ public class GroupResourceUnitTest {
         group.addMember().setEntity(new Reference("Patient/" + UUID.randomUUID()));
 
         stubOrgAndProviderNpi(organizationPrincipal, group);
-        String orgNpi = organizationPrincipal.getOrganization().getIdentifierFirstRep().getValue();
+        String orgNpi = APIHelpers.getOrganizationNPI(organizationPrincipal).get();
 
         when(attributionClient.getRoster(UUID.fromString(groupId))).thenReturn(group);
 
