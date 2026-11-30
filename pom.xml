@@ -37,7 +37,7 @@
         <dropwizard.version>5.0.2</dropwizard.version>
         <junit.jupiter.version>5.12.1</junit.jupiter.version>
         <slf4j.version>2.0.17</slf4j.version>
-        <logback.version>1.5.36</logback.version>
+        <logback.version>1.6.3</logback.version>
         <hapi.fhir.groupID>ca.uhn.hapi.fhir</hapi.fhir.groupID>
         <hapi.fhir.version>8.12.0</hapi.fhir.version>
         <pgsql.version>42.7.14</pgsql.version>
