@@ -130,7 +130,7 @@ bbclient:
   useBfdMock: ${USE_BFD_MOCK:-false}
 
 oneEcosystemClient:
-  useMock: ${USE_BFD_MOCK:-false}
+  useMock: ${USE_OE_MOCK:-true}
   serverBaseUrl: ${ONE_ECOSYSTEM_API_BASE_URL:-"dev.bcda.cms.gov"}
   clientId: ${ONE_ECOSYSTEM_CLIENT_ID}
   clientSecret: ${ONE_ECOSYSTEM_CLIENT_SECRET}

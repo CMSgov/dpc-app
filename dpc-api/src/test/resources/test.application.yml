@@ -104,7 +104,7 @@ bbclient:
   minResourcesCount: 100 # Minimum number of resources we'll try to download from BFD before giving up
 
 oneEcosystemClient:
-  useMock: ${USE_BFD_MOCK:-true}
+  useMock: ${USE_OE_MOCK:-true}
   serverBaseUrl: ${ONE_ECOSYSTEM_API_BASE_URL:-"dev.bcda.cms.gov"}
   clientId: ${ONE_ECOSYSTEM_CLIENT_ID}
   clientSecret: ${ONE_ECOSYSTEM_CLIENT_SECRET}
