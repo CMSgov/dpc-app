@@ -3,7 +3,7 @@ package gov.cms.dpc.api;
 import ca.uhn.fhir.rest.client.api.IGenericClient;
 import ca.uhn.fhir.validation.SingleValidationMessage;
 import com.google.common.net.HttpHeaders;
-import gov.cms.dpc.api.auth.OrganizationPrincipal;
+import gov.cms.dpc.api.auth.r4.OrganizationPrincipal;
 import gov.cms.dpc.bluebutton.client.BlueButtonClient;
 import gov.cms.dpc.fhir.DPCIdentifierSystem;
 import gov.cms.dpc.fhir.DPCResourceType;
@@ -165,14 +165,14 @@ public class APIHelpers {
             return Optional.empty();
         }
 
-        Organization organization = organizationPrincipal.getOrganization();
+        org.hl7.fhir.r4.model.Organization organization = organizationPrincipal.getOrganization();
         if (organization == null || !organization.hasIdentifier()) {
             return Optional.empty();
         }
 
         return organization.getIdentifier().stream()
                 .filter(id -> DPCIdentifierSystem.NPPES.getSystem().equalsIgnoreCase(id.getSystem()))
-                .map(Identifier::getValue)
+                .map(org.hl7.fhir.r4.model.Identifier::getValue)
                 .findFirst();
     }
 

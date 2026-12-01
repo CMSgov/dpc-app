@@ -11,12 +11,13 @@ import ch.qos.logback.core.read.ListAppender;
 import com.google.common.net.HttpHeaders;
 import gov.cms.dpc.api.APIHelpers;
 import gov.cms.dpc.api.DPCAPIConfiguration;
-import gov.cms.dpc.api.auth.OrganizationPrincipal;
+import gov.cms.dpc.api.auth.r4.OrganizationPrincipal;
 import gov.cms.dpc.api.r4.APITestHelpers;
 import gov.cms.dpc.attribution.client.AttributionClient;
 import gov.cms.dpc.common.utils.NPIUtil;
 import gov.cms.dpc.fhir.DPCIdentifierSystem;
 import gov.cms.dpc.fhir.FHIRMediaTypes;
+import gov.cms.dpc.fhir.r4.FHIRExtractors;
 import gov.cms.dpc.oneecosystem.client.OneEcosystemClient;
 import gov.cms.dpc.oneecosystem.models.OneEcosystemExportRequest;
 import gov.cms.dpc.oneecosystem.models.OneEcosystemExportResponse;
@@ -27,7 +28,6 @@ import jakarta.ws.rs.BadRequestException;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Response;
 import org.apache.hc.core5.http.HttpStatus;
-import org.hl7.fhir.dstu3.model.Organization;
 import org.hl7.fhir.r4.model.*;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -101,11 +101,10 @@ public class GroupResourceUnitTest {
     }
 
     private void stubOrgAndProviderNpi(OrganizationPrincipal organizationPrincipal, Group group) {
-        // update when Organization is updated to r4
-        org.hl7.fhir.dstu3.model.Organization organization = organizationPrincipal.getOrganization();
-        UUID orgId = gov.cms.dpc.fhir.stu3.FHIRExtractors.getEntityUUID(organization.getId());
+        Organization organization = organizationPrincipal.getOrganization();
+        UUID orgId = FHIRExtractors.getEntityUUID(organization.getId());
 
-        org.hl7.fhir.dstu3.model.Identifier orgNpiIdentifier = new org.hl7.fhir.dstu3.model.Identifier();
+        Identifier orgNpiIdentifier = new Identifier();
         orgNpiIdentifier.setSystem(DPCIdentifierSystem.NPPES.getSystem()).setValue(NPIUtil.generateNPI());
         organization.setIdentifier(List.of(orgNpiIdentifier));
 
@@ -114,8 +113,8 @@ public class GroupResourceUnitTest {
         providerNpiConcept.addCoding().setSystem(DPCIdentifierSystem.NPPES.getSystem()).setCode(NPIUtil.generateNPI());
         group.getCharacteristicFirstRep().setValue(providerNpiConcept);
 
-        IReadExecutable<org.hl7.fhir.dstu3.model.Organization> orgReadExec = mock(IReadExecutable.class);
-        when(attributionSTU3Client.read().resource(org.hl7.fhir.dstu3.model.Organization.class).withId(orgId.toString()).encodedJson()).thenReturn(orgReadExec);
+        IReadExecutable<Organization> orgReadExec = mock(IReadExecutable.class);
+        when(attributionSTU3Client.read().resource(Organization.class).withId(orgId.toString()).encodedJson()).thenReturn(orgReadExec);
         when(orgReadExec.execute()).thenReturn(organization);
     }
 
@@ -157,7 +156,7 @@ public class GroupResourceUnitTest {
         group.getCharacteristicFirstRep().setValue(codeableConcept);
 
         UUID createdGroupId = UUID.randomUUID();
-        group.setId("https://attribution.internal:9902/v1/Group/" + createdGroupId);
+        group.setId("https://attribution.internal:9902/v3/Group/" + createdGroupId);
 
         MethodOutcome outcome = new MethodOutcome();
         outcome.setResource(group);
@@ -177,7 +176,7 @@ public class GroupResourceUnitTest {
         assertEquals("Organization ID", result.getMeta().getTag(DPCIdentifierSystem.DPC.getSystem(), orgId.toString()).getDisplay());
         assertEquals(group, result);
         assertEquals(Response.Status.CREATED.getStatusCode(), response.getStatus());
-        assertEquals(BASE_URL + "/Group/" + createdGroupId, response.getHeaderString("Location"));
+        assertEquals("v3/Group/" + createdGroupId, response.getHeaderString("Location"));
     }
 
     @Test
@@ -297,6 +296,7 @@ public class GroupResourceUnitTest {
         stubOrgAndProviderNpi(organizationPrincipal, group);
         String orgNpi = APIHelpers.getOrganizationNPI(organizationPrincipal).get();
 
+        when(attributionClient.getOrganization(UUID.fromString(orgId))).thenReturn(organization);
         when(attributionClient.getRoster(UUID.fromString(groupId))).thenReturn(group);
 
         Bundle patients = new Bundle();
@@ -330,17 +330,18 @@ public class GroupResourceUnitTest {
     @Test
     void testExportWithInvalidTimes() {
         Organization organization = new Organization();
-        organization.setId(UUID.randomUUID().toString());
+        String orgId = UUID.randomUUID().toString();
+        organization.setId(orgId);
         OrganizationPrincipal organizationPrincipal = new OrganizationPrincipal(organization);
 
         String groupId = UUID.randomUUID().toString();
-
         Group group = new Group();
         group.setId(groupId);
         group.addMember().setEntity(new Reference("Patient/" + UUID.randomUUID()));
 
         stubOrgAndProviderNpi(organizationPrincipal, group);
 
+        when(attributionClient.getOrganization(UUID.fromString(orgId))).thenReturn(organization);
         when(attributionClient.getRoster(UUID.fromString(groupId))).thenReturn(group);
 
         when(request.getRequestURL()).thenReturn(new StringBuffer("http://localhost:3002/v3/Group/" + groupId + "/$export"));
@@ -397,6 +398,7 @@ public class GroupResourceUnitTest {
         stubOrgAndProviderNpi(organizationPrincipal, fakeGroup);
         String orgNpi = APIHelpers.getOrganizationNPI(organizationPrincipal).get();
 
+        when(attributionClient.getOrganization(orgId)).thenReturn(organization);
         when(attributionClient.getRoster(any(UUID.class))).thenReturn(fakeGroup);
 
         Patient fakePatient = APITestHelpers.createPatientWithMbi("2S51C00AA00");
@@ -447,7 +449,6 @@ public class GroupResourceUnitTest {
         OrganizationPrincipal organizationPrincipal = new OrganizationPrincipal(organization);
 
         String groupId = UUID.randomUUID().toString();
-
         Group group = new Group();
         group.setId(groupId);
         group.addMember().setEntity(new Reference("Patient/" + UUID.randomUUID()));
@@ -463,12 +464,11 @@ public class GroupResourceUnitTest {
     @Test
     void testExportLogsErrorOnNonAcceptedResponse() {
         Organization organization = new Organization();
-        UUID orgId = UUID.randomUUID();
-        organization.setId(orgId.toString());
+        String orgId = UUID.randomUUID().toString();
+        organization.setId(orgId);
         OrganizationPrincipal organizationPrincipal = new OrganizationPrincipal(organization);
 
         String groupId = UUID.randomUUID().toString();
-
         Group group = new Group();
         group.setId(groupId);
         group.addMember().setEntity(new Reference("Patient/" + UUID.randomUUID()));
@@ -476,6 +476,7 @@ public class GroupResourceUnitTest {
         stubOrgAndProviderNpi(organizationPrincipal, group);
         String orgNpi = APIHelpers.getOrganizationNPI(organizationPrincipal).get();
 
+        when(attributionClient.getOrganization(UUID.fromString(orgId))).thenReturn(organization);
         when(attributionClient.getRoster(UUID.fromString(groupId))).thenReturn(group);
 
         Bundle patients = new Bundle();

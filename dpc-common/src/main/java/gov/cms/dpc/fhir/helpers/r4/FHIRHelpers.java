@@ -96,7 +96,7 @@ public class FHIRHelpers {
      * @return - {@link Response} with {@link IBaseResource} and appropriate HTTP status
      * @throws WebApplicationException with status {@link Response.Status#INTERNAL_SERVER_ERROR} if {@link MethodOutcome#getResource()} is null
      */
-    public static Response handleMethodOutcome(MethodOutcome outcome, String baseURL) {
+    public static Response handleMethodOutcome(MethodOutcome outcome) {
         final IBaseResource resource = outcome.getResource();
         if (resource == null) {
             throw new WebApplicationException("Unable to get resource.", Response.Status.INTERNAL_SERVER_ERROR);
@@ -108,7 +108,7 @@ public class FHIRHelpers {
             if (resource.getIdElement().getIdPart() == null) {
                 throw new WebApplicationException("Created resource has no ID.", Response.Status.INTERNAL_SERVER_ERROR);
             }
-            builder.location(URI.create(baseURL + "/" + resource.fhirType() + "/" + resource.getIdElement().getIdPart()));
+            builder.location(URI.create("v3/" + resource.fhirType() + "/" + resource.getIdElement().getIdPart()));
             builder.lastModified(resource.getMeta().getLastUpdated());
         }
         return builder.build();

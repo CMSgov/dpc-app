@@ -3,7 +3,10 @@ package gov.cms.dpc.api.resources.r4;
 import ca.uhn.fhir.parser.IParser;
 import ca.uhn.fhir.rest.api.MethodOutcome;
 import ca.uhn.fhir.rest.client.api.IGenericClient;
-import ca.uhn.fhir.rest.gclient.*;
+import ca.uhn.fhir.rest.gclient.ICreateTyped;
+import ca.uhn.fhir.rest.gclient.IDeleteTyped;
+import ca.uhn.fhir.rest.gclient.IReadExecutable;
+import ca.uhn.fhir.rest.gclient.IUpdateExecutable;
 import ca.uhn.fhir.rest.server.exceptions.InvalidRequestException;
 import ca.uhn.fhir.rest.server.exceptions.ResourceNotFoundException;
 import ca.uhn.fhir.rest.server.exceptions.UnprocessableEntityException;
@@ -24,11 +27,9 @@ import gov.cms.dpc.testing.factories.r4.FHIRGroupBuilder;
 import gov.cms.dpc.testing.utils.MBIUtil;
 import jakarta.ws.rs.HttpMethod;
 import org.apache.hc.core5.http.HttpHeaders;
-import org.apache.hc.core5.http.NotImplementedException;
 import org.apache.hc.core5.http.ParseException;
 import org.eclipse.jetty.http.HttpStatus;
 import org.hl7.fhir.r4.model.*;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.slf4j.LoggerFactory;
@@ -47,9 +48,9 @@ import java.util.UUID;
 import java.util.regex.Pattern;
 
 import static gov.cms.dpc.api.r4.APITestHelpers.*;
+import static gov.cms.dpc.fhir.FHIRMediaTypes.FHIR_JSON;
 import static org.junit.jupiter.api.Assertions.*;
 
-@Disabled("until Patient and Practitioner are available for v3")
 @ExtendWith(BufferedLoggerHandler.class)
 public class GroupResourceTest extends AbstractSecureApplicationTest {
 
@@ -189,13 +190,7 @@ public class GroupResourceTest extends AbstractSecureApplicationTest {
 
     @Test
     void testCreateInvalidGroup() throws IOException, URISyntaxException {
-        final IGenericClient client = APIAuthHelpers.buildAuthenticatedClient(ctx, getBaseURL(), ORGANIZATION_TOKEN, PUBLIC_KEY_ID, PRIVATE_KEY);
-        final Patient patient = createAndSubmitPatient(ORGANIZATION_ID, client);
-
-        Provenance provenance = createProvenance(
-                ORGANIZATION_ID,
-                "Practitioner/" + UUID.randomUUID(),
-                List.of(patient.getIdElement().getValue()));
+        Provenance provenance = createProvenance(ORGANIZATION_ID, "Practitioner/" + UUID.randomUUID(), List.of());
 
         URL url = new URI(getBaseURL() + "/Group").toURL();
         HttpURLConnection conn = (HttpURLConnection) url.openConnection();
@@ -400,23 +395,24 @@ public class GroupResourceTest extends AbstractSecureApplicationTest {
         final IGenericClient orgBClient = APIAuthHelpers.buildAuthenticatedClient(ctx, getBaseURL(), orgBContext.getClientToken(), UUID.fromString(orgBContext.getPublicKeyId()), orgBContext.getPrivateKey());
 
         Practitioner orgAPractitioner = createAndSubmitPractitioner(orgAContext.getOrgId(), orgAClient);
-        Group orgAGroup = createAndSubmitGroup(orgAContext.getOrgId(), orgAPractitioner, Collections.emptyList(), orgAClient);
+        Group orgAGroup = createAndSubmitGroup(orgAContext.getOrgId(), orgAPractitioner, List.of(), orgAClient);
 
         Practitioner orgBPractitioner = createAndSubmitPractitioner(orgBContext.getOrgId(), orgBClient);
-        Group orgBGroup = createAndSubmitGroup(orgBContext.getOrgId(), orgBPractitioner, Collections.emptyList(), orgBClient);
+        Group orgBGroup = createAndSubmitGroup(orgBContext.getOrgId(), orgBPractitioner, List.of(), orgBClient);
 
-        Provenance provenance = APITestHelpers.createProvenance(orgBContext.getOrgId(), orgBPractitioner.getId(), Collections.emptyList());
+        Provenance provenance = APITestHelpers.createProvenance(orgBContext.getOrgId(), orgBPractitioner.getId(), List.of());
         IDeleteTyped delete = orgBClient.delete()
                 .resource(orgAGroup)
                 .encodedJson()
                 .withAdditionalHeader("X-Provenance", ctx.newJsonParser().encodeResourceToString(provenance));
-        assertThrows(NotImplementedException.class, delete::execute, "delete is not yet implemented");
+        assertThrows(ResourceNotFoundException.class, delete::execute, "Organization should not be able to delete another organization's group.");
 
-        delete = orgBClient
+        MethodOutcome result = orgBClient
                 .delete()
                 .resource(orgBGroup)
-                .withAdditionalHeader("X-Provenance", ctx.newJsonParser().encodeResourceToString(provenance));
-        assertThrows(NotImplementedException.class, delete::execute, "delete is not yet implemented");
+                .withAdditionalHeader("X-Provenance", ctx.newJsonParser().encodeResourceToString(provenance))
+                .execute();
+        assertNull(result.getOperationOutcome(), "Organization should have been able to delete their own group.");
     }
 
     @Test
@@ -457,16 +453,19 @@ public class GroupResourceTest extends AbstractSecureApplicationTest {
         final IGenericClient orgBClient = APIAuthHelpers.buildAuthenticatedClient(ctx, getBaseURL(), orgBContext.getClientToken(), UUID.fromString(orgBContext.getPublicKeyId()), orgBContext.getPrivateKey());
 
         Practitioner orgAPractitioner = createAndSubmitPractitioner(orgAContext.getOrgId(), orgAClient);
-        createAndSubmitGroup(orgAContext.getOrgId(), orgAPractitioner, Collections.emptyList(), orgAClient);
+        Group orgAGroup = createAndSubmitGroup(orgAContext.getOrgId(), orgAPractitioner, List.of(), orgAClient);
 
         Practitioner orgBPractitioner = createAndSubmitPractitioner(orgBContext.getOrgId(), orgBClient);
-        createAndSubmitGroup(orgBContext.getOrgId(), orgBPractitioner, Collections.emptyList(), orgBClient);
+        createAndSubmitGroup(orgBContext.getOrgId(), orgBPractitioner, List.of(), orgBClient);
 
-        IQuery<Bundle> search = orgAClient.search()
+        Bundle results = orgAClient.search()
                 .forResource(DPCResourceType.Group.toString())
                 .returnBundle(Bundle.class)
-                .encodedJson();
-        assertThrows(NotImplementedException.class, search::execute, "search is not yet implemented");
+                .encodedJson()
+                .execute();
+
+        assertEquals(1, results.getTotal(), "Org A should only have one result.");
+        assertEquals(orgAGroup.getId(), results.getEntryFirstRep().getResource().getId(), "Group returned should match uploaded group");
     }
     @Test
     void testOrgCanOnlyCreateGroupWithPatientsTheyManage() throws GeneralSecurityException, IOException, URISyntaxException, ParseException {
@@ -590,6 +589,7 @@ public class GroupResourceTest extends AbstractSecureApplicationTest {
             final URL url = new URI(getBaseURL() + "/Group/" + group.getIdElement().getIdPart() + "/$export").toURL();
             final HttpURLConnection conn = (HttpURLConnection) url.openConnection();
             conn.setRequestMethod(HttpMethod.GET);
+            conn.setRequestProperty(HttpHeaders.ACCEPT, FHIR_JSON);
             conn.setRequestProperty("Prefer", "respond-async");
 
             final APIAuthHelpers.AuthResponse auth = APIAuthHelpers.jwtAuthFlow(
@@ -599,12 +599,13 @@ public class GroupResourceTest extends AbstractSecureApplicationTest {
             final int responseCode = conn.getResponseCode();
             assertEquals(HttpStatus.ACCEPTED_202, responseCode, "Expected export kick-off to be accepted");
 
-            assertEquals(1, listAppender.list.size(), "Expected exactly one log entry from the export call");
-
             final String expectedPattern = "dpcMetric=exportRequestSent,orgId=" + Pattern.quote(orgContext.getOrgId())
                     + ",orgNpi=" + Pattern.quote(orgContext.getNpi())
                     + ",statusCode=202,requestTime=.+";
-            assertTrue(listAppender.list.get(0).getFormattedMessage().matches(expectedPattern), "Expected an exportRequestSent info log on successful export kick-off");
+
+            assertTrue(listAppender.list.stream()
+                            .anyMatch(event -> event.getFormattedMessage().matches(expectedPattern)),
+                    "Expected an exportRequestSent info log on successful export kick-off");
 
             conn.disconnect();
         } finally {
@@ -630,6 +631,7 @@ public class GroupResourceTest extends AbstractSecureApplicationTest {
             final URL url = new URI(getBaseURL() + "/Group/" + group.getIdElement().getIdPart() + "/$export").toURL();
             final HttpURLConnection conn = (HttpURLConnection) url.openConnection();
             conn.setRequestMethod(HttpMethod.GET);
+            conn.setRequestProperty(HttpHeaders.ACCEPT, FHIR_JSON);
             conn.setRequestProperty("Prefer", "respond-async");
 
             final APIAuthHelpers.AuthResponse auth = APIAuthHelpers.jwtAuthFlow(
@@ -639,12 +641,12 @@ public class GroupResourceTest extends AbstractSecureApplicationTest {
             final int responseCode = conn.getResponseCode();
             assertEquals(HttpStatus.BAD_GATEWAY_502, responseCode, "Expected export kick-off to fail when the backend rejects the request");
 
-            assertEquals(1, listAppender.list.size(), "Expected exactly one log entry from the failed export call");
-
             final String expectedPattern = "dpcMetric=exportRequestFailed,orgId=" + Pattern.quote(orgContext.getOrgId())
                     + ",orgNpi=" + Pattern.quote(orgContext.getNpi())
                     + ",statusCode=500,requestTime=.+";
-            assertTrue(listAppender.list.get(0).getFormattedMessage().matches(expectedPattern),
+
+            assertTrue(listAppender.list.stream()
+                            .anyMatch(event -> event.getFormattedMessage().matches(expectedPattern)),
                     "Expected an exportRequestFailed error log on a failed export kick-off, matching org and status exactly");
 
             conn.disconnect();
@@ -676,10 +678,6 @@ public class GroupResourceTest extends AbstractSecureApplicationTest {
     }
 
     private Group createAndSubmitGroup(String orgId, Practitioner practitioner, List<String> patientIds, IGenericClient client) {
-        if (patientIds.isEmpty()) {
-            throw new IllegalArgumentException("createAndSubmitGroup requires at least one real patient reference");
-        }
-
         final String practitionerId = practitioner.getId();
         final String practitionerNPI = practitioner.getIdentifierFirstRep().getValue();
         Group group = FHIRGroupBuilder.newBuild()

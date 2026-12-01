@@ -6,10 +6,11 @@ import com.codahale.metrics.annotation.ExceptionMetered;
 import com.codahale.metrics.annotation.Timed;
 import gov.cms.dpc.api.APIHelpers;
 import gov.cms.dpc.api.DPCAPIConfiguration;
-import gov.cms.dpc.api.auth.OrganizationPrincipal;
 import gov.cms.dpc.api.auth.annotations.Authorizer;
 import gov.cms.dpc.api.auth.annotations.PathAuthorizer;
+import gov.cms.dpc.api.auth.r4.OrganizationPrincipal;
 import gov.cms.dpc.attribution.client.AttributionClient;
+import gov.cms.dpc.attribution.client.search.RosterSearch;
 import gov.cms.dpc.common.annotations.NoHtml;
 import gov.cms.dpc.common.logging.SplunkTimestamp;
 import gov.cms.dpc.fhir.DPCIdentifierSystem;
@@ -96,7 +97,7 @@ public class GroupResource {
         addOrganizationTag(attributionRoster, organizationPrincipal.getOrganization().getId());
 
         final MethodOutcome outcome = this.attributionClient.createRoster(attributionRoster);
-        return FHIRHelpers.handleMethodOutcome(outcome, this.baseURL);
+        return FHIRHelpers.handleMethodOutcome(outcome);
     }
 
     @GET
@@ -107,7 +108,7 @@ public class GroupResource {
     @ApiOperation(value = "Search for Attribution Groups", notes = "FHIR endpoint for searching for Attribution Groups." +
             "<p> If Provider NPI is given, all attribution groups for that provider will be returned. " +
             "If a Patient ID is given, all attribution groups for which that patient is a member will be returned.")
-    public Response rosterSearch(@ApiParam(hidden = true)
+    public Bundle rosterSearch(@ApiParam(hidden = true)
                                                         @Auth OrganizationPrincipal organizationPrincipal,
                                                         @ApiParam(value = "Provider NPI")
                                                         @QueryParam(value = Group.SP_CHARACTERISTIC_VALUE)
@@ -115,7 +116,8 @@ public class GroupResource {
                                                         @ApiParam(value = "Patient ID")
                                                         @QueryParam(value = Group.SP_MEMBER)
                                                         @NoHtml String patientID) {
-        return Response.status(Response.Status.NOT_IMPLEMENTED).build();
+        final RosterSearch query = new RosterSearch(null, organizationPrincipal.getID(), providerNPI, patientID);
+        return this.attributionClient.searchRosters(query);
     }
 
     @GET
@@ -147,7 +149,7 @@ public class GroupResource {
     })
     public Group updateRoster(@ApiParam(hidden = true) @Auth OrganizationPrincipal organizationPrincipal,
                               @ApiParam(value = "Attribution Group ID") @PathParam("rosterID") UUID rosterID,
-                              @ApiParam(hidden = true) @Valid @Profiled @ProvenanceHeader Provenance rosterAttestation, // readd @Profiled when supported for V3
+                              @ApiParam(hidden = true) @Valid @Profiled @ProvenanceHeader Provenance rosterAttestation,
                               Group rosterUpdate) {
         logAndVerifyAttestation(rosterAttestation, rosterID, rosterUpdate);
         addOrganizationTag(rosterUpdate, organizationPrincipal.getOrganization().getId());
@@ -168,7 +170,7 @@ public class GroupResource {
     @ApiResponses(@ApiResponse(code = 404, message = "Cannot find Roster with given ID"))
     public Group addRosterMembers(@ApiParam(hidden = true) @Auth OrganizationPrincipal organizationPrincipal,
                                   @ApiParam(value = "Attribution roster ID") @PathParam("rosterID") UUID rosterID,
-                                  @ApiParam(hidden = true) @Valid @Profiled @ProvenanceHeader Provenance rosterAttestation, // readd @Profiled when supported for V3
+                                  @ApiParam(hidden = true) @Valid @Profiled @ProvenanceHeader Provenance rosterAttestation,
                                   Group groupUpdate) {
         logAndVerifyAttestation(rosterAttestation, rosterID, groupUpdate);
         addOrganizationTag(groupUpdate, organizationPrincipal.getOrganization().getId());
@@ -199,7 +201,9 @@ public class GroupResource {
     @ApiOperation(value = "Delete Attribution Group", notes = "Remove specific Attribution Group")
     @ApiResponses(@ApiResponse(code = 404, message = "Cannot find Roster with given ID"))
     public Response deleteRoster(@ApiParam(value = "Attribution roster ID") @PathParam("rosterID") UUID rosterID) {
-        return Response.status(Response.Status.NOT_IMPLEMENTED).build();
+        requireRosterId(rosterID);
+        this.attributionClient.deleteRoster(rosterID);
+        return Response.ok().build();
     }
 
     /**
@@ -255,7 +259,8 @@ public class GroupResource {
         }
 
         final UUID orgID = FHIRExtractors.getEntityUUID(organizationPrincipal.getOrganization().getId());
-        final String orgNPI = getOrganizationNPI(organizationPrincipal).get();
+        final Organization organization = this.attributionClient.getOrganization(orgID);
+        final String orgNPI = FHIRExtractors.findMatchingIdentifier(organization.getIdentifier(), DPCIdentifierSystem.NPPES).getValue();
         final String providerNPI = FHIRExtractors.getAttributedNPI(group);
 
         // Handle the _type and since query parameters
