@@ -24,6 +24,8 @@ public class MockOneEcosystemClient implements OneEcosystemClient {
     private static final int POLL_RETRIES_BEFORE_FILE_DOWNLOAD = 2;
     private static final String[] ALL_RESOURCE_TYPES = {"Patient", "Coverage", "ExplanationOfBenefit"};
 
+    public static final String TEST_PATIENT_EXPORT_FAILURE = "9S99SS9SS99";
+
     private final Path exportPath;
     private final Map<UUID, MockJob> jobs = new HashMap<>();
 
@@ -44,6 +46,10 @@ public class MockOneEcosystemClient implements OneEcosystemClient {
      */
     @Override
     public synchronized OneEcosystemExportResponse export(OneEcosystemExportRequest request) {
+        if (request.mbis().contains(TEST_PATIENT_EXPORT_FAILURE)) {
+            return new OneEcosystemExportResponse(500, null);
+        }
+
         final UUID jobId = UUID.randomUUID();
         final String jobUrl = "https://localhost:3002/api/v3/jobs/" + jobId;
         final List<String> resourceTypes = request.resourceTypes().isEmpty()

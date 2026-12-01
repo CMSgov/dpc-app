@@ -7,6 +7,9 @@ import ca.uhn.fhir.rest.gclient.*;
 import ca.uhn.fhir.rest.server.exceptions.InvalidRequestException;
 import ca.uhn.fhir.rest.server.exceptions.ResourceNotFoundException;
 import ca.uhn.fhir.rest.server.exceptions.UnprocessableEntityException;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import gov.cms.dpc.api.TestOrganizationContext;
 import gov.cms.dpc.api.r4.APITestHelpers;
 import gov.cms.dpc.api.r4.AbstractSecureApplicationTest;
@@ -14,6 +17,7 @@ import gov.cms.dpc.common.utils.NPIUtil;
 import gov.cms.dpc.fhir.DPCIdentifierSystem;
 import gov.cms.dpc.fhir.DPCResourceType;
 import gov.cms.dpc.fhir.r4.FHIRExtractors;
+import gov.cms.dpc.oneecosystem.client.MockOneEcosystemClient;
 import gov.cms.dpc.testing.APIAuthHelpers;
 import gov.cms.dpc.testing.BufferedLoggerHandler;
 import gov.cms.dpc.testing.factories.r4.FHIRGroupBuilder;
@@ -27,6 +31,7 @@ import org.hl7.fhir.r4.model.*;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.slf4j.LoggerFactory;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -39,6 +44,7 @@ import java.security.GeneralSecurityException;
 import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 import static gov.cms.dpc.api.r4.APITestHelpers.*;
 import static org.junit.jupiter.api.Assertions.*;
@@ -566,8 +572,93 @@ public class GroupResourceTest extends AbstractSecureApplicationTest {
         conn.disconnect();
     }
 
+    @Test
+    void testExportLogsRequestSentOnSuccess() throws GeneralSecurityException, IOException, URISyntaxException, ParseException {
+        final TestOrganizationContext orgContext = registerAndSetupNewOrg();
+        final IGenericClient client = APIAuthHelpers.buildAuthenticatedClient(ctx, getBaseURL(), orgContext.getClientToken(), UUID.fromString(orgContext.getPublicKeyId()), orgContext.getPrivateKey());
+
+        final Practitioner practitioner = createAndSubmitPractitioner(orgContext.getOrgId(), client);
+        final Patient patient = createAndSubmitPatient(orgContext.getOrgId(), client);
+        final Group group = createAndSubmitGroup(orgContext.getOrgId(), practitioner, Collections.singletonList(patient.getIdElement().getValue()), client);
+
+        Logger groupResourceLogger = (Logger) LoggerFactory.getLogger(GroupResource.class);
+        ListAppender<ILoggingEvent> listAppender = new ListAppender<>();
+        try {
+            listAppender.start();
+            groupResourceLogger.addAppender(listAppender);
+
+            final URL url = new URI(getBaseURL() + "/Group/" + group.getIdElement().getIdPart() + "/$export").toURL();
+            final HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+            conn.setRequestMethod(HttpMethod.GET);
+            conn.setRequestProperty("Prefer", "respond-async");
+
+            final APIAuthHelpers.AuthResponse auth = APIAuthHelpers.jwtAuthFlow(
+                    getBaseURL(), orgContext.getClientToken(), UUID.fromString(orgContext.getPublicKeyId()), orgContext.getPrivateKey());
+            conn.setRequestProperty(HttpHeaders.AUTHORIZATION, "Bearer " + auth.accessToken);
+
+            final int responseCode = conn.getResponseCode();
+            assertEquals(HttpStatus.ACCEPTED_202, responseCode, "Expected export kick-off to be accepted");
+
+            assertEquals(1, listAppender.list.size(), "Expected exactly one log entry from the export call");
+
+            final String expectedPattern = "dpcMetric=exportRequestSent,orgId=" + Pattern.quote(orgContext.getOrgId())
+                    + ",orgNpi=" + Pattern.quote(orgContext.getNpi())
+                    + ",statusCode=202,requestTime=.+";
+            assertTrue(listAppender.list.get(0).getFormattedMessage().matches(expectedPattern), "Expected an exportRequestSent info log on successful export kick-off");
+
+            conn.disconnect();
+        } finally {
+            listAppender.stop();
+        }
+    }
+
+    @Test
+    void testExportLogsRequestFailedOnBackendError() throws GeneralSecurityException, IOException, URISyntaxException, ParseException {
+        final TestOrganizationContext orgContext = registerAndSetupNewOrg();
+        final IGenericClient client = APIAuthHelpers.buildAuthenticatedClient(ctx, getBaseURL(), orgContext.getClientToken(), UUID.fromString(orgContext.getPublicKeyId()), orgContext.getPrivateKey());
+
+        final Practitioner practitioner = createAndSubmitPractitioner(orgContext.getOrgId(), client);
+        final Patient patient = createAndSubmitPatient(MockOneEcosystemClient.TEST_PATIENT_EXPORT_FAILURE, orgContext.getOrgId(), client);
+        final Group group = createAndSubmitGroup(orgContext.getOrgId(), practitioner, Collections.singletonList(patient.getIdElement().getValue()), client);
+
+        Logger groupResourceLogger = (Logger) LoggerFactory.getLogger(GroupResource.class);
+        ListAppender<ILoggingEvent> listAppender = new ListAppender<>();
+        try {
+            listAppender.start();
+            groupResourceLogger.addAppender(listAppender);
+
+            final URL url = new URI(getBaseURL() + "/Group/" + group.getIdElement().getIdPart() + "/$export").toURL();
+            final HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+            conn.setRequestMethod(HttpMethod.GET);
+            conn.setRequestProperty("Prefer", "respond-async");
+
+            final APIAuthHelpers.AuthResponse auth = APIAuthHelpers.jwtAuthFlow(
+                    getBaseURL(), orgContext.getClientToken(), UUID.fromString(orgContext.getPublicKeyId()), orgContext.getPrivateKey());
+            conn.setRequestProperty(HttpHeaders.AUTHORIZATION, "Bearer " + auth.accessToken);
+
+            final int responseCode = conn.getResponseCode();
+            assertEquals(HttpStatus.BAD_GATEWAY_502, responseCode, "Expected export kick-off to fail when the backend rejects the request");
+
+            assertEquals(1, listAppender.list.size(), "Expected exactly one log entry from the failed export call");
+
+            final String expectedPattern = "dpcMetric=exportRequestFailed,orgId=" + Pattern.quote(orgContext.getOrgId())
+                    + ",orgNpi=" + Pattern.quote(orgContext.getNpi())
+                    + ",statusCode=500,requestTime=.+";
+            assertTrue(listAppender.list.get(0).getFormattedMessage().matches(expectedPattern),
+                    "Expected an exportRequestFailed error log on a failed export kick-off, matching org and status exactly");
+
+            conn.disconnect();
+        } finally {
+            listAppender.stop();
+        }
+    }
+
     private Patient createAndSubmitPatient(String orgId, IGenericClient client) {
-        final Patient patient = createPatientResource(MBIUtil.generateMBI(), orgId);
+        return createAndSubmitPatient(MBIUtil.generateMBI(), orgId, client);
+    }
+
+    private Patient createAndSubmitPatient(String mbi, String orgId, IGenericClient client) {
+        final Patient patient = createPatientResource(mbi, orgId);
         final MethodOutcome methodOutcome = client.create()
                 .resource(patient)
                 .encodedJson()
