@@ -3,20 +3,21 @@
 /dpc/prod/web-portal/idp_id_me_host: ""
 /dpc/prod/web-portal/idp_id_me_client_id: ""
 /dpc/prod/web-portal/idp_id_me_client_secret: ""
-/dpc/prod/web-portal/clear_idp_host: ""
-/dpc/prod/web-portal/clear_idp_client_id: ""
-/dpc/prod/web-portal/clear_idp_client_secret: ""
+/dpc/prod/web-portal/clear_idp_host: ENC[AES256_GCM,data:INi+EB0mSSL3jrM042Pv5726ODs=,iv:L0BwEEntu3G4qGpuAxt//d0z/n7aj/yZ/P6OvBCkvBk=,tag:EVZieEEqmiDOouPWh3nlBw==,type:str]
+/dpc/prod/web-portal/clear_idp_client_id: ENC[AES256_GCM,data:dq0z/IM81AOlXww19Ejq/w4goIs0I3/MzfDdv6r66jYb6MgP,iv:z3zLFL7bcaPpmkwaJEWkQ0o+AWpEH+eQ3r1u+yCu6Cs=,tag:yXvVzBYWOdi8WtZuMc98rg==,type:str]
+/dpc/prod/web-portal/clear_idp_client_secret: ENC[AES256_GCM,data:r4VB4xS7dzpphiEhBbR7zysugnMzgqc8P0I=,iv:m9EZrNLJd+6jyJGAajMzuPFOrDcM/VAPey8oOh8Fq9Q=,tag:EXoyR6Ltb3Ofb6bvdzGxLg==,type:str]
+/dpc/prod/web-portal/clear_idp_api_key: ENC[AES256_GCM,data:b6rtXmaKOeklYp4bSw/1P+6WIwVYP0trDpwbT3S1qbC3uRMNfAQ=,iv:viIR1CjDFqz1ASKdNjwNqCxSRLzuK1yi0lpb2fhHJIs=,tag:7NEqDk5L9Jk3uqMlyNqdvw==,type:str]
 /dpc/prod/web-portal/idp_login_dot_gov_host: ""
 /dpc/prod/web-portal/login_dot_gov_client_private_key: ""
 sops:
   kms:
     - arn: arn:aws:kms:us-east-1:${ACCOUNT_ID}:alias/dpc-prod
+      aws_profile: ""
       created_at: "2026-02-24T19:46:01Z"
       enc: AQICAHhNpEKO9SHE//bg9rfjqqIKCtODlTsy5G1GVvT0FfmHagEhZuwrrACDbLCw6TXIzvE6AAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMNqEr8VcOEr+8TMznAgEQgDuRH0h5SEvcm+FYYpwqycm3ORFOAmOezzPgF+NGXiK2EvNNErMOCYp28xEbERFNAzfvtf3Xp3I3N0geXw==
-      aws_profile: ""
     - arn: arn:aws:kms:us-west-2:${ACCOUNT_ID}:alias/dpc-prod
+      aws_profile: ""
       created_at: "2026-02-24T19:46:11Z"
       enc: AQICAHjgOVH6vKv/vT7Ugq8lVNuajbWIVNXc6apsO+9oPWq1jAGEhxlmXbPXxR2nk2cB8eCkAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMvlTuL7odaUh4qup0AgEQgDuhJYKr7WLjalsnY2TrVfM+a+xLzuB3e8kEEzp5ITaH23vo5UVZEbIchxv4NBczKc0X3adhs9wBKdNIaQ==
-      aws_profile: ""
   unencrypted_regex: /nonsensitive/
-  version: 3.12.1
+  version: 3.13.3
