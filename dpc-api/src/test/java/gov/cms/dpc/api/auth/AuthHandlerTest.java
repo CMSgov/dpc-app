@@ -4,12 +4,12 @@ import ca.uhn.fhir.context.FhirContext;
 import ca.uhn.fhir.rest.client.api.IGenericClient;
 import ca.uhn.fhir.rest.gclient.IQuery;
 import ca.uhn.fhir.rest.gclient.IUntypedQuery;
-import gov.cms.dpc.api.v1.APITestHelpers;
-import gov.cms.dpc.api.auth.macaroonauth.MacaroonsAuthenticator;
+import gov.cms.dpc.api.auth.macaroonauth.stu3.MacaroonsAuthenticator;
 import gov.cms.dpc.api.core.Capabilities;
 import gov.cms.dpc.api.jdbi.TokenDAO;
 import gov.cms.dpc.api.resources.v1.BaseResource;
 import gov.cms.dpc.api.resources.v1.OrganizationResource;
+import gov.cms.dpc.api.v1.APITestHelpers;
 import gov.cms.dpc.fhir.FHIRMediaTypes;
 import gov.cms.dpc.macaroons.MacaroonBakery;
 import gov.cms.dpc.macaroons.store.MemoryRootKeyStore;
@@ -92,7 +92,8 @@ class AuthHandlerTest {
         Mockito.when(sessionFactory.fetchTokens(Mockito.any())).thenAnswer(answer -> "46ac7ad6-7487-4dd0-baa0-6e2c8cae76a0");
 
 
-        final DPCAuthFactory factory = new DPCAuthFactory(bakery, new MacaroonsAuthenticator(client), sessionFactory, dpc401handler);
+        final DPCAuthFactory factory = new DPCAuthFactory(bakery, new MacaroonsAuthenticator(client),
+                mock(gov.cms.dpc.api.auth.macaroonauth.r4.MacaroonsAuthenticator.class), sessionFactory, dpc401handler);
         final DPCAuthDynamicFeature dynamicFeature = new DPCAuthDynamicFeature(factory);
 
         final FhirContext ctx = FhirContext.forDstu3();

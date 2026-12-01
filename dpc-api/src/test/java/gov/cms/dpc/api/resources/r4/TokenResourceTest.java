@@ -45,7 +45,7 @@ class TokenResourceTest extends AbstractSecureApplicationTest {
     private final ObjectMapper mapper;
     private final String fullyAuthedToken;
 
-    private TokenResourceTest() {
+    TokenResourceTest() {
         this.mapper = new ObjectMapper();
 
         try {
@@ -323,11 +323,6 @@ class TokenResourceTest extends AbstractSecureApplicationTest {
         final AssertionFailedError error = assertThrows(AssertionFailedError.class,
                 () -> APIAuthHelpers.jwtAuthFlow(baseURL, m2, PUBLIC_KEY_ID, PRIVATE_KEY));
         error.getMessage();
-    }
-
-    @Override
-    protected String getBaseURL() {
-        return super.getBaseURL().replaceFirst("/v1$", "/v3");
     }
 
     CollectionResponse<TokenEntity> fetchTokens(String token) throws IOException {

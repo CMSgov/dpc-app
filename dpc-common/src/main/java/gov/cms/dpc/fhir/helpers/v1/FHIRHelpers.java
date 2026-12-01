@@ -1,4 +1,4 @@
-package gov.cms.dpc.fhir.helpers;
+package gov.cms.dpc.fhir.helpers.v1;
 
 import ca.uhn.fhir.parser.IParser;
 import ca.uhn.fhir.rest.api.MethodOutcome;
@@ -29,6 +29,9 @@ import java.net.URISyntaxException;
 public class FHIRHelpers {
 
     private static final Logger log = LoggerFactory.getLogger(FHIRHelpers.class);
+
+    private FHIRHelpers() {
+    }
 
     /**
      * Register an organization with the Attribution Service

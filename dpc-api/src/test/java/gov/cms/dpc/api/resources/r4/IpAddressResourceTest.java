@@ -40,7 +40,7 @@ class IpAddressResourceTest extends AbstractSecureApplicationTest {
 
     private final CreateIpAddressRequest ipRequest = new CreateIpAddressRequest("192.168.1.1");
 
-    private IpAddressResourceTest() throws IOException, URISyntaxException {
+    IpAddressResourceTest() throws IOException, URISyntaxException {
         this.fullyAuthedToken = APIAuthHelpers.jwtAuthFlow(getBaseURL(), ORGANIZATION_TOKEN, PUBLIC_KEY_ID, PRIVATE_KEY).accessToken;
     }
 
@@ -213,8 +213,4 @@ class IpAddressResourceTest extends AbstractSecureApplicationTest {
         }
     }
 
-    @Override
-    protected String getBaseURL() {
-        return super.getBaseURL().replaceFirst("/v1$", "/v3");
-    }
 }

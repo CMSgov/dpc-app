@@ -21,8 +21,8 @@ import gov.cms.dpc.fhir.dropwizard.handlers.exceptions.DefaultFHIRExceptionMappe
 import gov.cms.dpc.fhir.dropwizard.handlers.exceptions.HAPIExceptionMapper;
 import gov.cms.dpc.fhir.dropwizard.handlers.exceptions.JerseyExceptionMapper;
 import gov.cms.dpc.fhir.dropwizard.handlers.exceptions.PersistenceExceptionMapper;
-import gov.cms.dpc.fhir.validations.DPCProfileSupport;
-import gov.cms.dpc.fhir.validations.ProfileValidator;
+import gov.cms.dpc.fhir.validations.v1.DPCProfileSupport;
+import gov.cms.dpc.fhir.validations.v1.ProfileValidator;
 import gov.cms.dpc.fhir.validations.dropwizard.FHIRValidationModule;
 import gov.cms.dpc.fhir.validations.dropwizard.InjectingConstraintValidatorFactory;
 import gov.cms.dpc.testing.APIAuthHelpers;
