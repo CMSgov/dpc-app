@@ -539,10 +539,8 @@ DEPENDENCIES
   dotenv-rails
   factory_bot_rails
   fakefs
-  faraday (>= 2.14.2)
   fhir_models
   health_check
-  jwt (>= 3.2.0)
   kaminari
   letter_opener
   listen (~> 3.2)
