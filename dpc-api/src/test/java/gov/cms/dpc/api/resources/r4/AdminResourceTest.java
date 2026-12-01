@@ -13,10 +13,8 @@ import org.hl7.fhir.r4.model.Organization;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
-import java.net.HttpURLConnection;
-import java.net.URI;
-import java.net.URISyntaxException;
-import java.net.URL;
+import java.net.*;
+import java.nio.charset.StandardCharsets;
 import java.util.*;
 
 import static gov.cms.dpc.api.r4.APITestHelpers.ORGANIZATION_NPI;
@@ -29,7 +27,8 @@ public class AdminResourceTest extends AbstractSecureApplicationTest {
     @Test
     void testNoGoldenMacaroon() throws IOException, URISyntaxException {
         UUID orgID1 = UUID.randomUUID();
-        URL url = new URI(getBaseURL() + "/Admin/Organization/?ids=id|"+ orgID1).toURL();
+        String encodedPipe = URLEncoder.encode("|", StandardCharsets.UTF_8);
+        URL url = new URI(getBaseURL() + "/Admin/Organization/?ids=id" + encodedPipe + orgID1).toURL();
         HttpURLConnection conn = (HttpURLConnection) url.openConnection();
         conn.setRequestMethod(HttpMethod.GET);
         conn.setRequestProperty(HttpHeaders.CONTENT_TYPE, "application/fhir+json");
