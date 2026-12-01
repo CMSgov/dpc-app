@@ -41,7 +41,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  */
 @IntegrationTest
 @ExtendWith(BufferedLoggerHandler.class)
-public class AbstractSecureApplicationTest {
+public abstract class AbstractSecureApplicationTest {
     protected static final String OTHER_ORG_ID = "065fbe84-3551-4ec3-98a3-0d1198c3cb55";
     protected static final String configPath = "src/test/resources/test.application.yml";
     private static final ObjectMapper mapper = new ObjectMapper();
@@ -54,13 +54,9 @@ public class AbstractSecureApplicationTest {
     protected static String GOLDEN_MACAROON;
     protected static PrivateKey PRIVATE_KEY;
     protected static UUID PUBLIC_KEY_ID;
-    protected static IGenericClient attrClient;
-
-    protected AbstractSecureApplicationTest() {
-        //not used
-    }
 
     protected TestOrganizationContext registerAndSetupNewOrg() throws IOException, GeneralSecurityException, URISyntaxException, ParseException {
+        final IGenericClient attrClient = APITestHelpers.buildAttributionClient(ctx);
         final String orgId = UUID.randomUUID().toString();
         final String npi = NPIUtil.generateNPI();
         final String clientToken = FHIRHelpers.registerOrganization(attrClient, ctx.newJsonParser(), orgId,  npi, TASK_URL);
@@ -76,9 +72,8 @@ public class AbstractSecureApplicationTest {
         return String.format("http://localhost:%d/tasks", APPLICATION.getAdminPort());
     }
 
-    // Update to v3 when available
     protected String getAdminResourceURL() {
-        return String.format("http://localhost:%d/v1/Admin", APPLICATION.getLocalPort());
+        return String.format("http://localhost:%d/v3/Admin", APPLICATION.getLocalPort());
     }
 
     protected String getExportPath() { return APPLICATION.getConfiguration().getExportPath(); }
@@ -90,7 +85,7 @@ public class AbstractSecureApplicationTest {
         // Register a test organization for us
         // First, create a Golden macaroon for admin uses
         GOLDEN_MACAROON = APIAuthHelpers.createGoldenMacaroon();
-        attrClient = APITestHelpers.buildAttributionClient(ctx);
+        final IGenericClient attrClient = APITestHelpers.buildAttributionClient(ctx);
         ORGANIZATION_TOKEN = FHIRHelpers.registerOrganization(attrClient, ctx.newJsonParser(), ORGANIZATION_ID, ORGANIZATION_NPI, TASK_URL);
 
         // Register Public key

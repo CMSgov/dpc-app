@@ -32,9 +32,6 @@ import org.hl7.fhir.r4.model.*;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.NullSource;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Answers;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
@@ -43,6 +40,7 @@ import org.slf4j.LoggerFactory;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -372,15 +370,16 @@ public class GroupResourceUnitTest {
         verifyNoInteractions(request);
     }
 
-    @ParameterizedTest(name = "testExportWithInvalidPreferHeader[prefer={0}]")
-    @NullSource
-    @ValueSource(strings = {"", "badPrefer"})
-    void testExportWithInvalidPreferHeader(String prefer) {
+    @Test
+    void testExportWithInvalidPreferHeaders() {
         Organization organization = new Organization();
         OrganizationPrincipal organizationPrincipal = new OrganizationPrincipal(organization);
 
-        assertThrows(BadRequestException.class, () ->
-                resource.export(organizationPrincipal, "fakeId", null, FHIRMediaTypes.NDJSON, "fakeSince", prefer, request));
+        List<String> invalidPrefers = Arrays.asList(null, "", "badPrefer");
+        invalidPrefers.forEach(
+                prefer -> assertThrows(BadRequestException.class, () ->
+                        resource.export(organizationPrincipal, "fakeId", null, FHIRMediaTypes.NDJSON, "fakeSince", prefer, request))
+        );
     }
 
     @Test

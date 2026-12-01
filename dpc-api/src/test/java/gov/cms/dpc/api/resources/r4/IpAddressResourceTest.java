@@ -2,10 +2,10 @@ package gov.cms.dpc.api.resources.r4;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import gov.cms.dpc.api.AbstractSecureApplicationTest;
 import gov.cms.dpc.api.entities.IpAddressEntity;
 import gov.cms.dpc.api.models.CollectionResponse;
 import gov.cms.dpc.api.models.CreateIpAddressRequest;
+import gov.cms.dpc.api.r4.AbstractSecureApplicationTest;
 import gov.cms.dpc.testing.APIAuthHelpers;
 import jakarta.ws.rs.core.MediaType;
 import org.apache.hc.client5.http.classic.methods.HttpDelete;
@@ -27,7 +27,7 @@ import java.io.IOException;
 import java.net.URISyntaxException;
 import java.util.UUID;
 
-import static gov.cms.dpc.api.v1.APITestHelpers.ORGANIZATION_ID;
+import static gov.cms.dpc.api.r4.APITestHelpers.ORGANIZATION_ID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
@@ -46,7 +46,7 @@ class IpAddressResourceTest extends AbstractSecureApplicationTest {
 
     @Test
     @Order(1)
-    public void testBadAuth() throws URISyntaxException, IOException {
+    void testBadAuth() throws URISyntaxException, IOException {
         CloseableHttpClient client = HttpClients.createDefault();
         URIBuilder uriBuilder = new URIBuilder(String.format("%s/IpAddress", getBaseURL()));
 
@@ -60,7 +60,7 @@ class IpAddressResourceTest extends AbstractSecureApplicationTest {
 
     @Test
     @Order(2)
-    public void testNoAuth() throws URISyntaxException, IOException {
+    void testNoAuth() throws URISyntaxException, IOException {
         CloseableHttpClient client = HttpClients.createDefault();
         URIBuilder uriBuilder = new URIBuilder(String.format("%s/IpAddress", getBaseURL()));
 
@@ -73,7 +73,7 @@ class IpAddressResourceTest extends AbstractSecureApplicationTest {
 
     @Test
     @Order(3)
-    public void testPost_happyPath() throws IOException, URISyntaxException {
+    void testPost_happyPath() throws IOException, URISyntaxException {
         CloseableHttpClient client = HttpClients.createDefault();
         String ipAddressJson = mapper.writeValueAsString(ipRequest);
         URIBuilder uriBuilder = new URIBuilder(String.format("%s/IpAddress", getBaseURL()));
@@ -100,7 +100,7 @@ class IpAddressResourceTest extends AbstractSecureApplicationTest {
     @Test
     @Order(4)
     // Force this to run after the POST test
-    public void testGet() throws URISyntaxException, IOException {
+    void testGet() throws URISyntaxException, IOException {
         CloseableHttpClient client = HttpClients.createDefault();
         URIBuilder uriBuilder = new URIBuilder(String.format("%s/IpAddress", getBaseURL()));
 
@@ -124,7 +124,7 @@ class IpAddressResourceTest extends AbstractSecureApplicationTest {
 
     @Test
     @Order(5)
-    public void testDelete_happyPath() throws URISyntaxException, IOException {
+    void testDelete_happyPath() throws URISyntaxException, IOException {
         CloseableHttpClient client = HttpClients.createDefault();
         URIBuilder uriBuilder = new URIBuilder(String.format("%s/IpAddress/%s", getBaseURL(), ipAddressEntityResponse.getId()));
 
@@ -138,7 +138,7 @@ class IpAddressResourceTest extends AbstractSecureApplicationTest {
 
     @Test
     @Order(6)
-    public void testDelete_notFound() throws URISyntaxException, IOException {
+    void testDelete_notFound() throws URISyntaxException, IOException {
         CloseableHttpClient client = HttpClients.createDefault();
         URIBuilder uriBuilder = new URIBuilder(String.format("%s/IpAddress/%s", getBaseURL(), UUID.randomUUID()));
 
@@ -153,7 +153,7 @@ class IpAddressResourceTest extends AbstractSecureApplicationTest {
     @Test
     @Order(7)
     // Force this test to run last since it's going to max out our Ips for the org
-    public void testPost_tooManyIps() throws IOException, URISyntaxException {
+    void testPost_tooManyIps() throws IOException, URISyntaxException {
         // We shouldn't have any rows in the table at this point, so fill up to the max
         for(int i=1; i<=8; i++) {
             writeIpAddress("192.168.1.1");
@@ -177,7 +177,7 @@ class IpAddressResourceTest extends AbstractSecureApplicationTest {
 
     @Test
     @Order(8)
-    public void testPost_noIp() throws IOException, URISyntaxException {
+    void testPost_noIp() throws IOException, URISyntaxException {
         CreateIpAddressRequest emptyIpRequest = new CreateIpAddressRequest(null);
 
         CloseableHttpClient client = HttpClients.createDefault();

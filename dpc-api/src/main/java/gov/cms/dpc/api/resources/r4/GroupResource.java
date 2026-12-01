@@ -96,8 +96,26 @@ public class GroupResource {
         addOrganizationTag(attributionRoster, organizationPrincipal.getOrganization().getId());
 
         final MethodOutcome outcome = this.attributionClient.createRoster(attributionRoster);
+        return FHIRHelpers.handleMethodOutcome(outcome, this.baseURL);
+    }
 
-        return FHIRHelpers.handleMethodOutcome(outcome);
+    @GET
+    @FHIR
+    @Timed
+    @ExceptionMetered
+    @Authorizer
+    @ApiOperation(value = "Search for Attribution Groups", notes = "FHIR endpoint for searching for Attribution Groups." +
+            "<p> If Provider NPI is given, all attribution groups for that provider will be returned. " +
+            "If a Patient ID is given, all attribution groups for which that patient is a member will be returned.")
+    public Response rosterSearch(@ApiParam(hidden = true)
+                                                        @Auth OrganizationPrincipal organizationPrincipal,
+                                                        @ApiParam(value = "Provider NPI")
+                                                        @QueryParam(value = Group.SP_CHARACTERISTIC_VALUE)
+                                                        @NoHtml String providerNPI,
+                                                        @ApiParam(value = "Patient ID")
+                                                        @QueryParam(value = Group.SP_MEMBER)
+                                                        @NoHtml String patientID) {
+        return Response.status(Response.Status.NOT_IMPLEMENTED).build();
     }
 
     @GET
@@ -170,6 +188,18 @@ public class GroupResource {
                                      @ApiParam Group groupUpdate) {
         requireRosterId(rosterID);
         return this.attributionClient.removeRosterMembers(rosterID, groupUpdate);
+    }
+
+    @DELETE
+    @FHIR
+    @Path("/{rosterID}")
+    @PathAuthorizer(type = DPCResourceType.Group, pathParam = "rosterID")
+    @Timed
+    @ExceptionMetered
+    @ApiOperation(value = "Delete Attribution Group", notes = "Remove specific Attribution Group")
+    @ApiResponses(@ApiResponse(code = 404, message = "Cannot find Roster with given ID"))
+    public Response deleteRoster(@ApiParam(value = "Attribution roster ID") @PathParam("rosterID") UUID rosterID) {
+        return Response.status(Response.Status.NOT_IMPLEMENTED).build();
     }
 
     /**
