@@ -19,6 +19,7 @@ import gov.cms.dpc.fhir.annotations.FHIR;
 import gov.cms.dpc.fhir.annotations.FHIRAsync;
 import gov.cms.dpc.fhir.annotations.Profiled;
 import gov.cms.dpc.fhir.annotations.ProvenanceHeader;
+import gov.cms.dpc.fhir.helpers.r4.FHIRHelpers;
 import gov.cms.dpc.fhir.r4.FHIRExtractors;
 import gov.cms.dpc.oneecosystem.client.OneEcosystemClient;
 import gov.cms.dpc.oneecosystem.models.OneEcosystemExportRequest;
@@ -36,8 +37,6 @@ import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.Response;
 import org.apache.commons.collections.CollectionUtils;
 import org.apache.hc.core5.http.HttpStatus;
-import org.hl7.fhir.instance.model.api.IBaseResource;
-import org.hl7.fhir.instance.model.api.IIdType;
 import org.hl7.fhir.r4.model.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -98,7 +97,7 @@ public class GroupResource {
 
         final MethodOutcome outcome = this.attributionClient.createRoster(attributionRoster);
 
-        return buildCreateResponse(outcome);
+        return FHIRHelpers.handleMethodOutcome(outcome);
     }
 
     @GET
@@ -280,24 +279,6 @@ public class GroupResource {
 
     private static String sanitize(String input) {
         return input == null ? null : input.replaceAll("[\r\n]", "_");
-    }
-
-    private Response buildCreateResponse(MethodOutcome outcome) {
-        final IBaseResource resource = outcome.getResource();
-        if (resource == null) {
-            throw new WebApplicationException("Unable to get resource.", Response.Status.INTERNAL_SERVER_ERROR);
-        }
-
-        final Response.Status status = outcome.getCreated() != null ? Response.Status.CREATED : Response.Status.OK;
-        final Response.ResponseBuilder builder = Response.status(status).entity(resource);
-
-        if (outcome.getCreated() != null) {
-            final IIdType createdId = outcome.getId() != null ? outcome.getId() : resource.getIdElement();
-            builder.location(URI.create(this.baseURL + "/Group/" + createdId.getIdPart()));
-            builder.lastModified(resource.getMeta().getLastUpdated());
-        }
-
-        return builder.build();
     }
 
     private List<String> fetchPatientMBIs(Group group) {

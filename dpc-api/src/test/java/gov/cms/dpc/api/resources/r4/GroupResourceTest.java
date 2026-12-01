@@ -9,8 +9,8 @@ import ca.uhn.fhir.rest.gclient.IUpdateExecutable;
 import ca.uhn.fhir.rest.server.exceptions.InvalidRequestException;
 import ca.uhn.fhir.rest.server.exceptions.ResourceNotFoundException;
 import ca.uhn.fhir.rest.server.exceptions.UnprocessableEntityException;
-import gov.cms.dpc.api.AbstractSecureApplicationTest;
 import gov.cms.dpc.api.TestOrganizationContext;
+import gov.cms.dpc.api.r4.AbstractSecureApplicationTest;
 import gov.cms.dpc.common.utils.NPIUtil;
 import gov.cms.dpc.fhir.DPCIdentifierSystem;
 import gov.cms.dpc.fhir.r4.FHIRExtractors;
@@ -41,7 +41,6 @@ import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 
-import static gov.cms.dpc.api.v1.APITestHelpers.ORGANIZATION_ID;
 import static gov.cms.dpc.api.r4.APITestHelpers.*;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -51,13 +50,12 @@ public class GroupResourceTest extends AbstractSecureApplicationTest {
 
     @Test
     void testMissingProvenance() throws IOException {
-        final IParser parser = r4Ctx.newJsonParser();
-        IGenericClient client = buildV3Client();
-        setupPatientTest(client, parser);
-        setupPractitionerTest(client, parser);
+        final IParser parser = ctx.newJsonParser();
+        setupPatientTest(attrClient, parser);
+        setupPractitionerTest(attrClient, parser);
 
         // Create a patient
-        final Bundle patientSearch = client
+        final Bundle patientSearch = attrClient
                 .search()
                 .forResource(Patient.class)
                 .where(Patient.IDENTIFIER.exactly().systemAndCode(DPCIdentifierSystem.MBI.getSystem(), "4S41C00AA00"))
@@ -70,7 +68,7 @@ public class GroupResourceTest extends AbstractSecureApplicationTest {
         final Patient patient = (Patient) patientSearch.getEntryFirstRep().getResource();
 
         // Create the practitioner
-        final Bundle practSearch = client
+        final Bundle practSearch = attrClient
                 .search()
                 .forResource(Practitioner.class)
                 .where(Practitioner.IDENTIFIER.exactly().code("1232131239"))
@@ -90,7 +88,7 @@ public class GroupResourceTest extends AbstractSecureApplicationTest {
                 .build();
 
         // Submit the group
-        final ICreateTyped creation = client
+        final ICreateTyped creation = attrClient
                 .create()
                 .resource(group)
                 .encodedJson();
@@ -106,19 +104,18 @@ public class GroupResourceTest extends AbstractSecureApplicationTest {
                 "Practitioner/" + foundProvider.getIdElement().getIdPart(),
                 List.of(patient.getIdElement().getValue()));
 
-        creation.withAdditionalHeader("X-Provenance", r4Ctx.newJsonParser().encodeResourceToString(provenance));
+        creation.withAdditionalHeader("X-Provenance", ctx.newJsonParser().encodeResourceToString(provenance));
         creation.execute();
     }
 
     @Test
     void testInvalidInputsWhenCreatingGroup() throws IOException {
-        final IParser parser = r4Ctx.newJsonParser();
-        IGenericClient client = buildV3Client();
-        setupPatientTest(client, parser);
-        setupPractitionerTest(client, parser);
+        final IParser parser = ctx.newJsonParser();
+        setupPatientTest(attrClient, parser);
+        setupPractitionerTest(attrClient, parser);
 
         // Grab the created patient
-        final Bundle patientSearch = client
+        final Bundle patientSearch = attrClient
                 .search()
                 .forResource(Patient.class)
                 .where(Patient.IDENTIFIER.exactly().systemAndCode(DPCIdentifierSystem.MBI.getSystem(), "4S41C00AA00"))
@@ -131,7 +128,7 @@ public class GroupResourceTest extends AbstractSecureApplicationTest {
         final Patient patient = (Patient) patientSearch.getEntryFirstRep().getResource();
 
         // Grab the created practitioner
-        final Bundle practSearch = client
+        final Bundle practSearch = attrClient
                 .search()
                 .forResource(Practitioner.class)
                 .where(Practitioner.IDENTIFIER.exactly().code("1234329724"))
@@ -154,7 +151,7 @@ public class GroupResourceTest extends AbstractSecureApplicationTest {
         group.getCharacteristicFirstRep().getCode().getCodingFirstRep().setCode("<script>nope</script>");
 
         // Submit the group
-        ICreateTyped invalidCreate = client
+        ICreateTyped invalidCreate = attrClient
                 .create()
                 .resource(group)
                 .encodedJson();
@@ -171,11 +168,11 @@ public class GroupResourceTest extends AbstractSecureApplicationTest {
         provenance.getReasonFirstRep().getCodingFirstRep().setCode("<script>nope</script>");
 
         // Provenance parser can't parse
-        final ICreateTyped unprocessableCreate = client
+        final ICreateTyped unprocessableCreate = attrClient
                 .create()
                 .resource(group)
                 .encodedJson()
-                .withAdditionalHeader("X-Provenance", r4Ctx.newJsonParser().encodeResourceToString(provenance));
+                .withAdditionalHeader("X-Provenance", ctx.newJsonParser().encodeResourceToString(provenance));
         assertThrows(UnprocessableEntityException.class, unprocessableCreate::execute);
     }
 
@@ -184,9 +181,9 @@ public class GroupResourceTest extends AbstractSecureApplicationTest {
         Provenance provenance = new Provenance();
         provenance.setRecorded(java.sql.Date.valueOf(LocalDate.now()));
         provenance.addReason().addCoding(new Coding("http://hl7.org/fhir/v3/ActReason", "TREAT", null));
-        String provString = r4Ctx.newJsonParser().encodeResourceToString(provenance);
+        String provString = ctx.newJsonParser().encodeResourceToString(provenance);
 
-        URL url = new URI(getV3BaseURL() + "/Group").toURL();
+        URL url = new URI(getBaseURL() + "/Group").toURL();
         HttpURLConnection conn = (HttpURLConnection) url.openConnection();
         conn.setRequestMethod(HttpMethod.POST);
         conn.setRequestProperty(HttpHeaders.CONTENT_TYPE, "application/fhir+json");
@@ -218,12 +215,11 @@ public class GroupResourceTest extends AbstractSecureApplicationTest {
     @Test
     void testCreateGroupReturnsAppropriateHeaders() throws IOException {
         final IParser parser = ctx.newJsonParser();
-        IGenericClient client = buildV3Client();
-        setupPatientTest(client, parser);
-        setupPractitionerTest(client, parser);
+        setupPatientTest(attrClient, parser);
+        setupPractitionerTest(attrClient, parser);
 
         // Grab the created patient
-        final Bundle specificSearch = client
+        final Bundle specificSearch = attrClient
                 .search()
                 .forResource(Patient.class)
                 .where(Patient.IDENTIFIER.exactly().systemAndCode(DPCIdentifierSystem.MBI.getSystem(), "4S41C00AA00"))
@@ -236,7 +232,7 @@ public class GroupResourceTest extends AbstractSecureApplicationTest {
         final Patient patient = (Patient) specificSearch.getEntryFirstRep().getResource();
 
         // Grab the created practitioner
-        final Bundle practSearch = client
+        final Bundle practSearch = attrClient
                 .search()
                 .forResource(Practitioner.class)
                 .where(Practitioner.IDENTIFIER.exactly().code("1234329724"))
@@ -260,17 +256,17 @@ public class GroupResourceTest extends AbstractSecureApplicationTest {
                 "Practitioner/" + foundProvider.getIdElement().getIdPart(),
                 List.of(patient.getIdElement().getValue()));
 
-        MethodOutcome methodOutcome = client
+        MethodOutcome methodOutcome = attrClient
                 .create()
                 .resource(group)
                 .encodedJson()
-                .withAdditionalHeader("X-Provenance", r4Ctx.newJsonParser().encodeResourceToString(provenance))
+                .withAdditionalHeader("X-Provenance", ctx.newJsonParser().encodeResourceToString(provenance))
                 .execute();
 
         String location = methodOutcome.getResponseHeaders().get("location").getFirst();
         assertNotNull(location);
 
-        Group foundGroup = client.read()
+        Group foundGroup = attrClient.read()
                 .resource(Group.class)
                 .withUrl(location)
                 .encodedJson()
@@ -278,7 +274,7 @@ public class GroupResourceTest extends AbstractSecureApplicationTest {
 
         assertEquals(group.getIdentifierFirstRep().getValue(), foundGroup.getIdentifierFirstRep().getValue());
 
-        client.delete()
+        attrClient.delete()
                 .resource(foundGroup)
                 .encodedJson()
                 .execute();
@@ -286,10 +282,9 @@ public class GroupResourceTest extends AbstractSecureApplicationTest {
 
     @Test
     void testProvenanceHeaderAndGroupProviderMatch() {
-        IGenericClient client = buildV3Client();
         Practitioner practitioner = createPractitionerResource(NPIUtil.generateNPI(), ORGANIZATION_ID);
 
-        MethodOutcome outcome = client.create()
+        MethodOutcome outcome = attrClient.create()
                 .resource(practitioner)
                 .encodedJson()
                 .execute();
@@ -307,11 +302,11 @@ public class GroupResourceTest extends AbstractSecureApplicationTest {
                 "Practitioner/" + createdPractitioner.getIdElement().getIdPart(),
                 List.of());
 
-        ICreateTyped createGroup = client
+        ICreateTyped createGroup = attrClient
                 .create()
                 .resource(group)
                 .encodedJson()
-                .withAdditionalHeader("X-Provenance", r4Ctx.newJsonParser().encodeResourceToString(provenance));
+                .withAdditionalHeader("X-Provenance", ctx.newJsonParser().encodeResourceToString(provenance));
         assertThrows(UnprocessableEntityException.class, createGroup::execute);
 
         // Create provenance with unknown practitioner
@@ -323,14 +318,14 @@ public class GroupResourceTest extends AbstractSecureApplicationTest {
                 "Practitioner/" + UUID.randomUUID(),
                 List.of());
 
-        createGroup = client
+        createGroup = attrClient
                 .create()
                 .resource(group)
                 .encodedJson()
-                .withAdditionalHeader("X-Provenance", r4Ctx.newJsonParser().encodeResourceToString(unknownProvenance));
+                .withAdditionalHeader("X-Provenance", ctx.newJsonParser().encodeResourceToString(unknownProvenance));
         Assertions.assertThrows(UnprocessableEntityException.class, createGroup::execute);
 
-        client.delete()
+        attrClient.delete()
                 .resource(createdPractitioner)
                 .encodedJson()
                 .execute();
@@ -340,19 +335,17 @@ public class GroupResourceTest extends AbstractSecureApplicationTest {
     void testGroupCanOnlyBeRetrievedByOwner() throws GeneralSecurityException, IOException, URISyntaxException, ParseException {
         final TestOrganizationContext orgAContext = registerAndSetupNewOrg();
         final TestOrganizationContext orgBContext = registerAndSetupNewOrg();
-        final IGenericClient orgAClient = buildV3Client(orgAContext);
-        final IGenericClient orgBClient = buildV3Client(orgBContext);
 
-        Practitioner orgAPractitioner = createAndSubmitPractitioner(orgAContext.getOrgId(), orgAClient);
-        Group orgAGroup = createAndSubmitGroup(orgAContext.getOrgId(), orgAPractitioner, orgAClient, Collections.emptyList());
+        Practitioner orgAPractitioner = createAndSubmitPractitioner(orgAContext.getOrgId());
+        Group orgAGroup = createAndSubmitGroup(orgAContext.getOrgId(), orgAPractitioner, Collections.emptyList());
 
-        Practitioner orgBPractitioner = createAndSubmitPractitioner(orgBContext.getOrgId(), orgBClient);
-        Group orgBGroup = createAndSubmitGroup(orgBContext.getOrgId(), orgBPractitioner, orgBClient, Collections.emptyList());
+        Practitioner orgBPractitioner = createAndSubmitPractitioner(orgBContext.getOrgId());
+        Group orgBGroup = createAndSubmitGroup(orgBContext.getOrgId(), orgBPractitioner, Collections.emptyList());
 
         final String orgAGroupId = orgAGroup.getId();
         final String orgBGroupId = orgBGroup.getId();
 
-        Group foundGroup = orgAClient.read()
+        Group foundGroup = attrClient.read()
                 .resource(Group.class)
                 .withId(orgAGroupId)
                 .encodedJson()
@@ -360,7 +353,7 @@ public class GroupResourceTest extends AbstractSecureApplicationTest {
         assertNotNull(foundGroup, "Org A should have been able to retrieve their own group");
         assertEquals(orgAGroupId, foundGroup.getIdElement().getIdPart(), "Returned group ID should have been the same as requested ID");
 
-        foundGroup = orgBClient.read()
+        foundGroup = attrClient.read()
                 .resource(Group.class)
                 .withId(orgBGroupId)
                 .encodedJson()
@@ -368,7 +361,7 @@ public class GroupResourceTest extends AbstractSecureApplicationTest {
         assertNotNull(foundGroup, "Org B should have been able to retrieve their own group");
         assertEquals(orgBGroupId, foundGroup.getIdElement().getIdPart(), "Returned group ID should have been the same as requested ID");
 
-        IReadExecutable<Group> notFoundRead = orgBClient.read()
+        IReadExecutable<Group> notFoundRead = attrClient.read()
                 .resource(Group.class)
                 .withId(orgAGroupId)
                 .encodedJson();
@@ -380,31 +373,30 @@ public class GroupResourceTest extends AbstractSecureApplicationTest {
     void testOrgCanOnlyUpdateTheirOwnGroup() throws GeneralSecurityException, IOException, URISyntaxException, ParseException {
         final TestOrganizationContext orgAContext = registerAndSetupNewOrg();
         final TestOrganizationContext orgBContext = registerAndSetupNewOrg();
-        final IGenericClient orgAClient = buildV3Client(orgAContext);
-        final IGenericClient orgBClient = buildV3Client(orgBContext);
+        final IGenericClient attrClient = buildAttributionClient(ctx);
 
-        Practitioner orgAPractitioner = createAndSubmitPractitioner(orgAContext.getOrgId(), orgAClient);
-        Group orgAGroup = createAndSubmitGroup(orgAContext.getOrgId(), orgAPractitioner, orgAClient, Collections.emptyList());
+        Practitioner orgAPractitioner = createAndSubmitPractitioner(orgAContext.getOrgId());
+        Group orgAGroup = createAndSubmitGroup(orgAContext.getOrgId(), orgAPractitioner, Collections.emptyList());
 
-        Practitioner orgBPractitioner = createAndSubmitPractitioner(orgBContext.getOrgId(), orgBClient);
-        Group orgBGroup = createAndSubmitGroup(orgBContext.getOrgId(), orgBPractitioner, orgBClient, Collections.emptyList());
+        Practitioner orgBPractitioner = createAndSubmitPractitioner(orgBContext.getOrgId());
+        Group orgBGroup = createAndSubmitGroup(orgBContext.getOrgId(), orgBPractitioner, Collections.emptyList());
 
         Provenance provenance = createProvenance(
                 orgBContext.getOrgId(),
                 "Practitioner/" + orgBPractitioner.getIdElement().getIdPart(),
                 List.of());
-        IUpdateExecutable notFoundUpdate = orgBClient
+        IUpdateExecutable notFoundUpdate = attrClient
                 .update()
                 .resource(orgAGroup)
                 .withId(orgAGroup.getId())
                 .encodedJson()
-                .withAdditionalHeader("X-Provenance", r4Ctx.newJsonParser().encodeResourceToString(provenance));
+                .withAdditionalHeader("X-Provenance", ctx.newJsonParser().encodeResourceToString(provenance));
         assertThrows(ResourceNotFoundException.class, notFoundUpdate::execute,
                 "Org should receive auth error when updating another org's group.");
 
-        MethodOutcome response = orgBClient.update().resource(orgBGroup)
+        MethodOutcome response = attrClient.update().resource(orgBGroup)
                 .encodedJson()
-                .withAdditionalHeader("X-Provenance", r4Ctx.newJsonParser().encodeResourceToString(provenance))
+                .withAdditionalHeader("X-Provenance", ctx.newJsonParser().encodeResourceToString(provenance))
                 .execute();
 
         assertNotNull(response.getResource(), "Org B should have been able to update their group");
@@ -414,20 +406,18 @@ public class GroupResourceTest extends AbstractSecureApplicationTest {
     void testOrgCanOnlyAddPatientsTheyManageToGroup() throws IOException, URISyntaxException, GeneralSecurityException, ParseException {
         final TestOrganizationContext orgAContext = registerAndSetupNewOrg();
         final TestOrganizationContext orgBContext = registerAndSetupNewOrg();
-        final IGenericClient orgAClient = buildV3Client(orgAContext);
-        final IGenericClient orgBClient = buildV3Client(orgBContext);
 
         // Setup org A with a patient
-        final Patient orgAPatient = createAndSubmitPatient(orgAContext.getOrgId(), orgAClient);
+        final Patient orgAPatient = createAndSubmitPatient(orgAContext.getOrgId());
 
         // Setup org B with a practitioner and empty group
-        final Practitioner orgBPractitioner = createAndSubmitPractitioner(orgBContext.getOrgId(), orgBClient);
-        final Group orgBGroup = createAndSubmitGroup(orgBContext.getOrgId(), orgBPractitioner, orgBClient, Collections.emptyList());
+        final Practitioner orgBPractitioner = createAndSubmitPractitioner(orgBContext.getOrgId());
+        final Group orgBGroup = createAndSubmitGroup(orgBContext.getOrgId(), orgBPractitioner, Collections.emptyList());
 
         // Ensure Org B can not add Org A's patient to group using add operation:  /Group/{id}/$member-add
         orgBGroup.addMember(new Group.GroupMemberComponent().setEntity(new Reference(orgAPatient.getId())));
 
-        URL url = new URI(getV3BaseURL() + "/Group/" + orgBGroup.getId() + "/$member-add").toURL();
+        URL url = new URI(getBaseURL() + "/Group/" + orgBGroup.getId() + "/$member-add").toURL();
         HttpURLConnection conn = (HttpURLConnection) url.openConnection();
         conn.setRequestMethod(HttpMethod.POST);
         conn.setRequestProperty(HttpHeaders.CONTENT_TYPE, "application/fhir+json");
@@ -440,9 +430,9 @@ public class GroupResourceTest extends AbstractSecureApplicationTest {
                 orgBContext.getOrgId(),
                 "Practitioner/" + orgBPractitioner.getIdElement().getIdPart(),
                 List.of());
-        conn.setRequestProperty("X-Provenance", r4Ctx.newJsonParser().encodeResourceToString(provenance));
+        conn.setRequestProperty("X-Provenance", ctx.newJsonParser().encodeResourceToString(provenance));
 
-        String reqBody = r4Ctx.newJsonParser().encodeResourceToString(orgBGroup);
+        String reqBody = ctx.newJsonParser().encodeResourceToString(orgBGroup);
         conn.getOutputStream().write(reqBody.getBytes());
 
         assertEquals(HttpStatus.BAD_REQUEST_400, conn.getResponseCode());
@@ -452,25 +442,25 @@ public class GroupResourceTest extends AbstractSecureApplicationTest {
         conn.disconnect();
     }
 
-    private Patient createAndSubmitPatient(String orgId, IGenericClient client) {
+    private Patient createAndSubmitPatient(String orgId) {
         final Patient patient = createPatientResource(MBIUtil.generateMBI(), orgId);
-        final MethodOutcome methodOutcome = client.create()
+        final MethodOutcome methodOutcome = attrClient.create()
                 .resource(patient)
                 .encodedJson()
                 .execute();
         return (Patient) methodOutcome.getResource();
     }
 
-    private Practitioner createAndSubmitPractitioner(String orgId, IGenericClient client) {
+    private Practitioner createAndSubmitPractitioner(String orgId) {
         final Practitioner practitioner = createPractitionerResource(NPIUtil.generateNPI(), orgId);
-        final MethodOutcome methodOutcome = client.create()
+        final MethodOutcome methodOutcome = attrClient.create()
                 .resource(practitioner)
                 .encodedJson()
                 .execute();
         return (Practitioner) methodOutcome.getResource();
     }
 
-    private Group createAndSubmitGroup(String orgId, Practitioner practitioner, IGenericClient client, List<String> patientIds) {
+    private Group createAndSubmitGroup(String orgId, Practitioner practitioner, List<String> patientIds) {
         final String practitionerId = practitioner.getId();
         final String practitionerNPI = practitioner.getIdentifierFirstRep().getValue();
 
@@ -482,7 +472,7 @@ public class GroupResourceTest extends AbstractSecureApplicationTest {
 
         final Provenance provenance = createProvenance(orgId, practitionerId, patientIds);
 
-        final MethodOutcome outcome = client.create()
+        final MethodOutcome outcome = attrClient.create()
                 .resource(group)
                 .encodedJson()
                 .withAdditionalHeader("X-Provenance", ctx.newJsonParser().encodeResourceToString(provenance))
