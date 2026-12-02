@@ -12,6 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
 class BaseResourceUnitTest {
     @Mock GroupResource gr;
+    @Mock JobResource jr;
     @Mock DataResource dr;
     @Mock OrganizationResource or;
     @Mock PractitionerResource pr;
@@ -28,9 +29,10 @@ class BaseResourceUnitTest {
 
     @Test
     void testGetterMethods() {
-        BaseResource baseResource = new BaseResource(gr, dr, or, pr, par, tr, kr, ip, ar);
+        BaseResource baseResource = new BaseResource(gr, jr, dr, or, pr, par, tr, kr, ip, ar);
 
         assertEquals(gr, baseResource.groupOperations());
+        assertEquals(jr, baseResource.jobOperations());
         assertEquals(dr, baseResource.dataOperations());
         assertEquals(or, baseResource.organizationOperations());
         assertEquals(pr, baseResource.practitionerOperations());
@@ -45,7 +47,7 @@ class BaseResourceUnitTest {
     @Disabled("R4 metadata endpoint is not implemented")
     // TODO: Enable when metadata endpoint is implemented.
     void testMetadata() throws ReflectiveOperationException {
-        BaseResource baseResource = new BaseResource(gr, dr, or, pr, par, tr, kr, ip, ar);
+        BaseResource baseResource = new BaseResource(gr, jr, dr, or, pr, par, tr, kr, ip, ar);
 
         assertInstanceOf(CapabilityStatement.class, BaseResource.class.getMethod("metadata").invoke(baseResource));
     }
@@ -55,7 +57,7 @@ class BaseResourceUnitTest {
     // TODO: Enable when version endpoint is implemented.
     void testVersion() throws ReflectiveOperationException {
         try (MockedConstruction<PropertiesProvider> mock = Mockito.mockConstruction(PropertiesProvider.class)) {
-            BaseResource baseResource = new BaseResource(gr, dr, or, pr, par, tr, kr, ip, ar);
+            BaseResource baseResource = new BaseResource(gr, jr, dr, or, pr, par, tr, kr, ip, ar);
 
             PropertiesProvider mockedPropertiesProvider = mock.constructed().get(0);
             Mockito.when(mockedPropertiesProvider.getBuildVersion()).thenReturn("version");

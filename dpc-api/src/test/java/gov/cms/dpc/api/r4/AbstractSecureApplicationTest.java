@@ -41,7 +41,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  */
 @IntegrationTest
 @ExtendWith(BufferedLoggerHandler.class)
-public class AbstractSecureApplicationTest {
+public abstract class AbstractSecureApplicationTest {
     protected static final String OTHER_ORG_ID = "065fbe84-3551-4ec3-98a3-0d1198c3cb55";
     protected static final String CONFIG_PATH = "src/test/resources/test.application.yml";
     private static final ObjectMapper MAPPER = new ObjectMapper();
@@ -54,10 +54,6 @@ public class AbstractSecureApplicationTest {
     protected static String GOLDEN_MACAROON;
     protected static PrivateKey PRIVATE_KEY;
     protected static UUID PUBLIC_KEY_ID;
-
-    protected AbstractSecureApplicationTest() {
-        //not used
-    }
 
     protected TestOrganizationContext registerAndSetupNewOrg() throws IOException, GeneralSecurityException, URISyntaxException, ParseException {
         final IGenericClient attrClient = APITestHelpers.buildAttributionClient(ctx);
@@ -76,9 +72,8 @@ public class AbstractSecureApplicationTest {
         return String.format("http://localhost:%d/tasks", APPLICATION.getAdminPort());
     }
 
-    // TODO: Update to v3/admin once that endpoint is created
     protected String getAdminResourceURL() {
-        return String.format("http://localhost:%d/v1/Admin", APPLICATION.getLocalPort());
+        return String.format("http://localhost:%d/v3/Admin", APPLICATION.getLocalPort());
     }
 
     protected String getExportPath() { return APPLICATION.getConfiguration().getExportPath(); }
