@@ -456,6 +456,7 @@
                 <artifactId>bcprov-jdk18on</artifactId>
                 <version>${bouncey.version}</version>
             </dependency>
+            <!-- Transitive dependency of HAPI FHIR validation -->
             <dependency>
                 <groupId>org.thymeleaf</groupId>
                 <artifactId>thymeleaf</artifactId>
