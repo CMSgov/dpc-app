@@ -499,6 +499,12 @@
                 <artifactId>rhino</artifactId>
                 <version>1.8.1</version>
             </dependency>
+            <!-- Transitive dependency of HAPI FHIR base and validation -->
+            <dependency>
+                <groupId>commons-codec</groupId>
+                <artifactId>commons-codec</artifactId>
+                <version>1.23.0</version>
+            </dependency>
         </dependencies>
     </dependencyManagement>
 
