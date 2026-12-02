@@ -239,6 +239,10 @@ public class APITestHelpers {
     }
 
     public static Provenance createProvenance(String orgId, String practitionerId, List<String> patientIds) {
+        if (patientIds.isEmpty()) {
+            throw new IllegalArgumentException("At least one patient is required to create a Provenance");
+        }
+
         final Coding reasonCoding = new Coding().setSystem("http://hl7.org/fhir/v3/ActReason").setCode("TREAT");
 
         final Coding roleCode = new Coding()
