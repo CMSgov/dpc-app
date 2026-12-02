@@ -4,6 +4,7 @@ import ca.uhn.fhir.parser.IParser;
 import ca.uhn.fhir.rest.api.MethodOutcome;
 import ca.uhn.fhir.rest.client.api.IGenericClient;
 import ca.uhn.fhir.rest.gclient.ICreateTyped;
+import ca.uhn.fhir.rest.gclient.IDeleteTyped;
 import ca.uhn.fhir.rest.gclient.IReadExecutable;
 import ca.uhn.fhir.rest.gclient.IUpdateExecutable;
 import ca.uhn.fhir.rest.server.exceptions.InvalidRequestException;
@@ -13,9 +14,11 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import gov.cms.dpc.api.TestOrganizationContext;
+import gov.cms.dpc.api.r4.APITestHelpers;
 import gov.cms.dpc.api.r4.AbstractSecureApplicationTest;
 import gov.cms.dpc.common.utils.NPIUtil;
 import gov.cms.dpc.fhir.DPCIdentifierSystem;
+import gov.cms.dpc.fhir.DPCResourceType;
 import gov.cms.dpc.fhir.r4.FHIRExtractors;
 import gov.cms.dpc.oneecosystem.client.MockOneEcosystemClient;
 import gov.cms.dpc.testing.APIAuthHelpers;
@@ -385,6 +388,36 @@ public class GroupResourceTest extends AbstractSecureApplicationTest {
     }
 
     @Test
+    void testOrgCanOnlyDeleteTheirOwnGroup() throws GeneralSecurityException, IOException, URISyntaxException, ParseException {
+        final TestOrganizationContext orgAContext = registerAndSetupNewOrg();
+        final TestOrganizationContext orgBContext = registerAndSetupNewOrg();
+        final IGenericClient orgAClient = buildOrgClient(orgAContext);
+        final IGenericClient orgBClient = buildOrgClient(orgBContext);
+
+        final Patient orgAPatient = createAndSubmitPatient(orgAContext.getOrgId(), orgAClient);
+        Practitioner orgAPractitioner = createAndSubmitPractitioner(orgAContext.getOrgId(), orgAClient);
+        Group orgAGroup = createAndSubmitGroup(orgAContext.getOrgId(), orgAPractitioner, Collections.singletonList(orgAPatient.getIdElement().getValue()), orgAClient);
+
+        final Patient orgBPatient = createAndSubmitPatient(orgBContext.getOrgId(), orgBClient);
+        Practitioner orgBPractitioner = createAndSubmitPractitioner(orgBContext.getOrgId(), orgBClient);
+        Group orgBGroup = createAndSubmitGroup(orgBContext.getOrgId(), orgBPractitioner, Collections.singletonList(orgBPatient.getIdElement().getValue()), orgBClient);
+
+        Provenance provenance = APITestHelpers.createProvenance(orgBContext.getOrgId(), orgBPractitioner.getId(), Collections.singletonList(orgBPatient.getIdElement().getValue()));
+        IDeleteTyped delete = orgBClient.delete()
+                .resource(orgAGroup)
+                .encodedJson()
+                .withAdditionalHeader("X-Provenance", ctx.newJsonParser().encodeResourceToString(provenance));
+        assertThrows(ResourceNotFoundException.class, delete::execute, "Organization should not be able to delete another organization's group.");
+
+        MethodOutcome result = orgBClient
+                .delete()
+                .resource(orgBGroup)
+                .withAdditionalHeader("X-Provenance", ctx.newJsonParser().encodeResourceToString(provenance))
+                .execute();
+        assertNull(result.getOperationOutcome(), "Organization should have been able to delete their own group.");
+    }
+
+    @Test
     void testOrgCanOnlyUpdateTheirOwnGroup() throws GeneralSecurityException, IOException, URISyntaxException, ParseException {
         final TestOrganizationContext orgAContext = registerAndSetupNewOrg();
         final TestOrganizationContext orgBContext = registerAndSetupNewOrg();
@@ -414,6 +447,28 @@ public class GroupResourceTest extends AbstractSecureApplicationTest {
         assertNotNull(response.getResource(), "Org B should have been able to retrieve their group");
     }
 
+    @Test
+    void testOrgCanOnlyListTheirOwnGroups() throws GeneralSecurityException, IOException, URISyntaxException, ParseException {
+        final TestOrganizationContext orgAContext = registerAndSetupNewOrg();
+        final TestOrganizationContext orgBContext = registerAndSetupNewOrg();
+        final IGenericClient orgAClient = APIAuthHelpers.buildAuthenticatedClient(ctx, getBaseURL(), orgAContext.getClientToken(), UUID.fromString(orgAContext.getPublicKeyId()), orgAContext.getPrivateKey());
+        final IGenericClient orgBClient = APIAuthHelpers.buildAuthenticatedClient(ctx, getBaseURL(), orgBContext.getClientToken(), UUID.fromString(orgBContext.getPublicKeyId()), orgBContext.getPrivateKey());
+
+        Practitioner orgAPractitioner = createAndSubmitPractitioner(orgAContext.getOrgId(), orgAClient);
+        Group orgAGroup = createAndSubmitGroup(orgAContext.getOrgId(), orgAPractitioner, List.of(), orgAClient);
+
+        Practitioner orgBPractitioner = createAndSubmitPractitioner(orgBContext.getOrgId(), orgBClient);
+        createAndSubmitGroup(orgBContext.getOrgId(), orgBPractitioner, List.of(), orgBClient);
+
+        Bundle results = orgAClient.search()
+                .forResource(DPCResourceType.Group.toString())
+                .returnBundle(Bundle.class)
+                .encodedJson()
+                .execute();
+
+        assertEquals(1, results.getTotal(), "Org A should only have one result.");
+        assertEquals(orgAGroup.getId(), results.getEntryFirstRep().getResource().getId(), "Group returned should match uploaded group");
+    }
     @Test
     void testOrgCanOnlyCreateGroupWithPatientsTheyManage() throws GeneralSecurityException, IOException, URISyntaxException, ParseException {
         final TestOrganizationContext orgAContext = registerAndSetupNewOrg();
