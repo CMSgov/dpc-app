@@ -492,6 +492,6 @@ public class GroupResourceUnitTest {
                 resource.export(organizationPrincipal, groupId, RESOURCE_TYPES, FHIRMediaTypes.NDJSON, since, "respond-async", request));
         assertEquals(HttpStatus.SC_BAD_GATEWAY, exception.getResponse().getStatus(), "Expected a 502 when BCDA does not return 202");
 
-        checkLog(Level.ERROR, "exportRequestFailed", orgId.toString(), orgNpi, 500);
+        checkLog(Level.ERROR, "exportRequestFailed", orgId, orgNpi, 500);
     }
 }
