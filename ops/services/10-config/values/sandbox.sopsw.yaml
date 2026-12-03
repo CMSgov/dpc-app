@@ -1,22 +1,23 @@
 #ENC[AES256_GCM,data:OK2ejrGu+7ifnqKInCNJv+Ii+lRHBV8MCaor75zug3orYFushZL3zBmYkojAMgN2amHnyvK/6dvjZ5k27pile4TmlGLd79229SYRmW8jJAHKQBW4HBDzVg==,iv:1n0WWqD2L4yQkpBVUZtsbuKhUiFgFblP3WO0M8770ps=,tag:l69edEMSucXMK5Rhkg1odw==,type:comment]
 #ENC[AES256_GCM,data:oAanVDRCXMZfbFis246t3gS9/4rJizf+y80aoopoXb55yPSg,iv:oqPhlMiuPbjUa45wdoJDiYb3zqsd0U81S+4KYkU3ylA=,tag:jxB8TP5svwYRcATopYsF5w==,type:comment]
-/dpc/sandbox/web-portal/idp_id_me_host: ""
-/dpc/sandbox/web-portal/idp_id_me_client_id: ""
-/dpc/sandbox/web-portal/idp_id_me_client_secret: ""
-/dpc/sandbox/web-portal/clear_idp_host: ""
-/dpc/sandbox/web-portal/clear_idp_client_id: ""
-/dpc/sandbox/web-portal/clear_idp_client_secret: ""
-/dpc/sandbox/web-portal/idp_login_dot_gov_host: ""
-/dpc/sandbox/web-portal/login_dot_gov_client_private_key: ""
+/dpc/sandbox/web-portal/idp_id_me_host: ENC[AES256_GCM,data:ZxOAPfD7vCBHGYq7gU/UYA==,iv:pf5wZhyJ1iExXw8lKnDs/hKQ9xdVUR8Rks7y2V1IIgs=,tag:8l1jdsZl2COAoSwejLomrw==,type:str]
+/dpc/sandbox/web-portal/idp_id_me_client_id: ENC[AES256_GCM,data:KlnmlidhVeBKzzZll0IQOCZ0KAoklWaJW3mtVCnBBJk=,iv:GBZoQLeiE3uV/IagMKwzXDLhsB38kLD0xKTWxRvYhSg=,tag:TBgwPzydT62jxoSgxv1Vrw==,type:str]
+/dpc/sandbox/web-portal/idp_id_me_client_secret: ENC[AES256_GCM,data:AbkTeGKgfMhrQuq1V+V+tHbvDGWbI3KYy5zvKtsVRRg=,iv:BtjS2dnmei4VZf70PU4V4yCihmZk31DuOJ76L02Lqtc=,tag:2XxCQ+u5XyvQ5NiTYCNXGw==,type:str]
+/dpc/sandbox/web-portal/clear_idp_host: ENC[AES256_GCM,data:RH2eJQip+YO746Cmrsxc48cUzeJfzkvORxt6cQ==,iv:90+5X7yKK6M6uNxbLvPK6M7o7tfQDtLcS7/RZbA3zrA=,tag:0gW8m8msIbJW3LYQDxkGWg==,type:str]
+/dpc/sandbox/web-portal/clear_idp_client_id: ENC[AES256_GCM,data:lTe3s1XlSd+Zg48Q7Ksmq+RX1f/Fwzc79mV8Ap1c3YYn6rtT,iv:YqNlhqj6c47mZceppxz2q6mW1/yGE/NXBuHJj9xzh98=,tag:FCliRUSvyEHGLep+4GYKsg==,type:str]
+/dpc/sandbox/web-portal/clear_idp_client_secret: ENC[AES256_GCM,data:blC3z+O9h1u57Zk3HMLsAZZPpRcOu0o/40w=,iv:7k9uNqi/YQCxd/oYy/1VSjsQN9tdD3RXEfZNRnwORzo=,tag:QCqC92Jy0hg8k8iX5JJSlg==,type:str]
+/dpc/sandbox/web-portal/clear_idp_api_key: ENC[AES256_GCM,data:jJC8NRIwj+w0Jnv8NNicPevHaUD6Um+jy7Nd1m4rFHN01vwb1zZ1kbE=,iv:KM89OF4GPly4IrW6ykwb8jTc70mvW1POIlFhogGGqms=,tag:qLUIx50ZAaM5OY4gJQxr+Q==,type:str]
+/dpc/sandbox/web-portal/idp_login_dot_gov_host: ENC[AES256_GCM,data:0khPZ0RR2I1pS7NZ12TuuWEJIjnNjdTLC5nC,iv:wRCDxb7fdocD5yY5mhJPaJPwUKbvo5EGkB7HOu6aRsc=,tag:KpA4NO2atBi3h0TuUfs8FA==,type:str]
+/dpc/sandbox/web-portal/login_dot_gov_client_private_key: ENC[AES256_GCM,data:hq4Gcp36fOgHxTAuhNTCWjs2bi6oyNZyl7tFUytPMSOmWWoiAq6qh1hYXGhuXsZQ7+IfEkiJCWIjmRITmSa9WGe5eErX+ADjbrsP2LKDvJhOVwiOFbxXnJzuT8Rcen623N//2TSqqVMaZ1NQvPa0pfGVnF8FKviCz38UcgJGIBxO7nNARJMQU4U3xdiXL7XjBxFZEPBDFjhIoI3opzmMJMHdCBMfbeolPnbjJ5ez7zWYEUvEH33xlhJvv/rAqrxV9tSjhurWPtdnWQTOxIVLn5dh4YPcp5y83wUUK/43U+PzRG9rRAzNMNTI0/9tVOO/ILOO+N2cW2FMBrdnv7AHsYvah9hp7Qm0kDIKfqT4xCvvmR17bwNArR1Xrv+ocJw1c2YVjIlvRyHXTTN0AlRW4vGTVxWkWra447NwMoqIPXQNk0bZNCYT/muRYzHbzc5viFeNcWFL7YHFK4+owEPzv1W5OS8qVe1NYPnZZNJW8H9crL6H6RimA4eGZFa3tG4+9IKnijsdJrTSNHkOGN0DLZI+e+iosSU931u7a7kXJS6h7GEkaNoXnbrkPEKGbNh+nzsfUsq3kTogjBrY43v+f6r5K+VQthrOBab7H3t/J0PgmOXxW1RXFlNsbgQ1kxUlDZaJuj1Q3lmEc0PX+n0dAV0IAUQcGo2ivFQNTmwsIcgffRW3TrkvOVc1TEOxpYyXRwV3nMmbvTcuuDRda9ouNxo0FLLB4FGfbri9i2VQw7PRbj9jEBjN1brVeDHZq6Qw2r2oG8cmf+zJYpwYa+KPATM6reoJQvs74XAYaEaXJyiKrsSL2liH1mGniYqPM9BrAhZ9YeKXGhvrADgVbzHIsZRCU5t8peW4WqFsK26o3YJOvFR2qmWSsBBb86hepfN2wv4A1HpFlEIDwQzIWsurXX4VCApXfycNlEzq9t0ZFIbbYJQZ1h+kit/yGwAJEdDeaSwttLEgBZYr4oXW4Y1xvSUiYwC0l0Vehk4L5NZEBaB4gynnaJUTqzNDUOixTa5UudMAdNnQfQm41wBrGWx1KAQu1rWbM1AsFPJDOcr2Qw8VsbXWTL9rTuffAMYxz5ZpN9gfBIkLd5+X4IjYYadupGlbVwmjrVnJyh6YlsPC0NssQRLxsxsRu7fIBtU9rE0/Mv/SlGuu/37eBBEV57LhVKtzCdZKmrLk6ZwWxtNto/H/+5SsW0FB8r1FjIzNihww4mS6ID5qH4VS5MiyUvCE5/MM/auZFZCtsTx4MRoj6p3+Og5El532dZZLIrzWhfo6eANjCOS91onIRT8tcLyy5ap9IL836GxbsVXuhlUr44/otPcjJCGPON3c63Svwvk1Jfrz5LXw6+bV6cyiujInWjunQq7K70nMZIplPNSsiQA68sfACIK4BysacbWx2yLwaxkrvylrXFs95NhMJMVLH26kRByDuLQ5saRWSsGttzmA6ZuecknozznWgA4uVzlLjuqvQZyjPvRreFqbZIITZOkipE/Dkb4jBxpRP7LtYA2ixVFdzT1q/blZD/vA3KpPreB3feJfJFqpsG18QOK0KogyWSpy5ZtF/CjSCPn/SOfxGrX5VnSk1cscjOGotEtmasfyD94UGa27tZyyaRPqq48iqdZXas0Eu1UtpOZiyDs5p1qpXmGngVR6iuTBxl50B17skV83S14k93zdfjBbV/EYLeQGnWn/VOvKzbbWAXr1LMmVwRHwASwGCac0aq55MJItknPg0t8AjSBdR4J6FIEkxserwlb2FxC86Z9GiKUJJ5h1Uhw0ExiFVehJacUMfgC49PisDB2VZDCPo6+kqMBI+W/okfzmv3BLDiyBQM0znCOagWmkBZTaUzph/ofT4Fp/LJpsUFA9CZGgzzQztqGDnUORKGaAGTKtvVdI3XrLfhqk4fqcDiMBLMxQ5ggC0CH2pTJdDKQFLTFqRyoHJOop2mJYWCInwO+1iPd3SarELuyIfwXd9Ky78oOiz3OT1GamzbZAZxjSuv/VXrAiNgVomcvAnmoidyVq+SEKf5A0yhgn6qxo+a5CVDz8KXPGKrOfXeKfFQLCPIMz5VGOPcdNWJ27fwupFVFTF4cHSbk67ZPOR2KO+gtr/7midRuRQbzstnvZ0xJc0osJ6ghzfMjoMOeC2bK0zzlLVOlAAbs/aa3HUaP4YuNMzDsBLiwC/ZqyrlX2hzjVrh9Im4HjPzSfM/AE0X90Vm3IByc5b/4pRNAiSGjsDhYyBtwb3lpzNaCJ735u5yPwYJ7GR9RNzzZlSqPBnTmQW08=,iv:GH+AwGy50qRs2D8eJUdNuHFZJ6qNTv9XI02mvNEBZng=,tag:6ioKUpJxtKJV8bdNhrNWJw==,type:str]
 sops:
   kms:
     - arn: arn:aws:kms:us-east-1:${ACCOUNT_ID}:alias/dpc-sandbox
+      aws_profile: ""
       created_at: "2026-02-24T19:44:27Z"
       enc: AQICAHi7YevSlmdx4PuA0JpqECRMeezsV2t4FVM+KwSCmgZI2wF5j54X9TnoIo0IcaAoyYdXAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQM9IN0x1yzEcE2yRbhAgEQgDteW8wqBJqw9N5R4zJPmogLLOhIWP5OHIbcA0FI4QjNKQqpCool3sKO1ZsveqXcyqLAFQxmE8tjnZUjTw==
-      aws_profile: ""
     - arn: arn:aws:kms:us-west-2:${ACCOUNT_ID}:alias/dpc-sandbox
+      aws_profile: ""
       created_at: "2026-02-24T19:44:46Z"
       enc: AQICAHg5GPpFZjIBELFSKxJglSo/MCDxMY4YZXrHpiXCA1ZasQHtGTEeEfmDK/hSnKAaR+LwAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQM1Tns+2HBFqpMWpxTAgEQgDvtk9WEJ348YYBO4EtJ18ZR9dKVyblTP/MDf7U16fuZs6ZmS3xBHxqnXgVKuy9dTTeA6eUkhMXyLLKK4w==
-      aws_profile: ""
   unencrypted_regex: /nonsensitive/
-  version: 3.12.1
+  version: 3.13.3
