@@ -9,6 +9,10 @@
 /dpc/prod/web-portal/clear_idp_api_key: ENC[AES256_GCM,data:b6rtXmaKOeklYp4bSw/1P+6WIwVYP0trDpwbT3S1qbC3uRMNfAQ=,iv:viIR1CjDFqz1ASKdNjwNqCxSRLzuK1yi0lpb2fhHJIs=,tag:7NEqDk5L9Jk3uqMlyNqdvw==,type:str]
 /dpc/prod/web-portal/idp_login_dot_gov_host: ""
 /dpc/prod/web-portal/login_dot_gov_client_private_key: ""
+/dpc/prod/web-portal/cms_idm_oauth_url: ENC[AES256_GCM,data:GoJZhUZ6IdtICu5NDrVkxmimU7U=,iv:7rRoygEMwT9IjDX+rWSJ4SYj3yS18jnY6SWLI12qDRM=,tag:NXI/tHcCR/lcIt2YTD0jXA==,type:str]
+/dpc/prod/web-portal/cpi_api_gw_base_url: ENC[AES256_GCM,data:cytb95+SFeqNcfmesflWOyM4cJk0bKROC2VhXtOT,iv:wvJR2nj5VVlCW0lQD+71/MOAT2NSXDQG5p/gg2Kikzo=,tag:cQMM2UPsf79AXykus8fTrg==,type:str]
+/dpc/prod/web-portal/cpi_api_gw_client_id: ENC[AES256_GCM,data:+1AYe4l1ZtIPcoFeNDAtp6m2SUM=,iv:n5AncRdP73Z3hjcUhcl/ClkCrUB57S0nRPO1Az/zzKI=,tag:wCKcbasXtEwYa01aVXsvng==,type:str]
+/dpc/prod/web-portal/cpi_api_gw_client_secret: ENC[AES256_GCM,data:sZclW0F9Oe62FR7D6Zz+Y0LreniF9o6I0vTVpn9Xbmqba44KkVSPQ0slcgaIEvTPDleFATKvyMJYDr7L2bKSPA==,iv:8OYbMIq03o1d2PVGM5vXYIhVsP92iKL15LMTS/JRc5U=,tag:t2xtk9iS4FpG3XFk2pjchQ==,type:str]
 sops:
   kms:
     - arn: arn:aws:kms:us-east-1:${ACCOUNT_ID}:alias/dpc-prod
