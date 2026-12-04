@@ -1,8 +1,8 @@
 #ENC[AES256_GCM,data:pOUXpOwt62d4wtXd3fVMfHxlHELE6Elzgdbw6aX5JtWWkWNBlrR/T8QDHPF3RD7EItzhhIrovrF54XlqRZQMoZhrNfyyeJPqj8c5vNeuCQNX/Lauk0AUGw==,iv:r/Yy1JF/tGqveO1B+bGckszQwUGs9bQO08Zfbt43Wc4=,tag:eEghxxNdEw21nGyA9/JQKQ==,type:comment]
 #ENC[AES256_GCM,data:hWuD+XMQo29F1GJ9V1G9ogf5ucpprR9M3ShkLkufIQKs9UQ=,iv:LCJbBd21BCaQS3BdBm6Pcf8jeA1Eb65CJP7UYGS8EJ0=,tag:XSJpz0wm3zsxmVSfJ8I/8A==,type:comment]
-/dpc/prod/web-portal/idp_id_me_host: ""
-/dpc/prod/web-portal/idp_id_me_client_id: ""
-/dpc/prod/web-portal/idp_id_me_client_secret: ""
+/dpc/prod/web-portal/idp_id_me_host: ENC[AES256_GCM,data:Btr6aNtmhGs8,iv:uppsN3YMEtcjrZuPKIdaZorOl6G8hgxUXc4kgq7ReS8=,tag:8ErKFlovOcwFLfzJOLaKBg==,type:str]
+/dpc/prod/web-portal/idp_id_me_client_id: ENC[AES256_GCM,data:976uvqIfnBKlMFfAgvF6pTs+5VCG237aY/ve/KNT00I=,iv:hbdLdELsyK4EKki74167upMazAJD8Iedb0bMdG3Gdwo=,tag:yntN5D7rh8zjYEH0FtEHbA==,type:str]
+/dpc/prod/web-portal/idp_id_me_client_secret: ENC[AES256_GCM,data:PwG2qsIvqOeKp2gzRZ4ypiGx+vAShOyARmCs2g5lxElKbqZ/GdZY8Dwn1ea/A4qYygMMmvKDQ+FZpKmxWqd5Dw==,iv:N5lck0L4hH2rlls+fHWWI9hOFbD5AJg7+Xl7yU0oU2A=,tag:IBG3E5BBDFz1nJWYdPvnXA==,type:str]
 /dpc/prod/web-portal/clear_idp_host: ENC[AES256_GCM,data:INi+EB0mSSL3jrM042Pv5726ODs=,iv:L0BwEEntu3G4qGpuAxt//d0z/n7aj/yZ/P6OvBCkvBk=,tag:EVZieEEqmiDOouPWh3nlBw==,type:str]
 /dpc/prod/web-portal/clear_idp_client_id: ENC[AES256_GCM,data:dq0z/IM81AOlXww19Ejq/w4goIs0I3/MzfDdv6r66jYb6MgP,iv:z3zLFL7bcaPpmkwaJEWkQ0o+AWpEH+eQ3r1u+yCu6Cs=,tag:yXvVzBYWOdi8WtZuMc98rg==,type:str]
 /dpc/prod/web-portal/clear_idp_client_secret: ENC[AES256_GCM,data:r4VB4xS7dzpphiEhBbR7zysugnMzgqc8P0I=,iv:m9EZrNLJd+6jyJGAajMzuPFOrDcM/VAPey8oOh8Fq9Q=,tag:EXoyR6Ltb3Ofb6bvdzGxLg==,type:str]
