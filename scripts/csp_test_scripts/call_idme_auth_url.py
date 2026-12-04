@@ -9,8 +9,8 @@ from urllib.parse import urlencode
 
 # Matches the prod ID.me config: api.id.me, not the sandbox host.
 IDME_IDP_HOST = os.environ.get("IDME_IDP_HOST", "api.id.me")
-REDIRECT_URI = os.environ.get("IDME_REDIRECT_URI", "https://portal.dpc.cms.gov/auth/logged_out")
-DEFAULT_SCOPE = "http://idmanagement.gov/ns/assurance/ial/2/aal/2/cms-dpc "
+REDIRECT_URI = os.environ.get("IDME_REDIRECT_URI", "https://portal.dpc.cms.gov/auth/id_me/callback")
+DEFAULT_SCOPE = "openid http://idmanagement.gov/ns/assurance/ial/2/aal/2/cms-dpc"
 SCOPE = os.environ.get("IDME_SCOPE", DEFAULT_SCOPE)
 
 
