@@ -1,7 +1,7 @@
 PATH
   remote: vendor/api_client
   specs:
-    api_client (0.2.3)
+    api_client (0.2.4)
       active_model_serializers
       activemodel (~> 8.1.4)
       macaroons
