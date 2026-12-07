@@ -27,7 +27,7 @@ public class MockOneEcosystemClient implements OneEcosystemClient {
     public static final String TEST_PATIENT_EXPORT_FAILURE = "9S99SS9SS99";
 
     private final Path exportPath;
-    private final Map<UUID, MockJob> jobs = new HashMap<>();
+    private final Map<String, MockJob> jobs = new HashMap<>();
 
     public MockOneEcosystemClient(Path exportPath) {
         this.exportPath = exportPath;
@@ -50,7 +50,7 @@ public class MockOneEcosystemClient implements OneEcosystemClient {
             return new OneEcosystemExportResponse(500, null);
         }
 
-        final UUID jobId = UUID.randomUUID();
+        final String jobId = UUID.randomUUID().toString();
         final String jobUrl = "https://localhost:3002/api/v3/jobs/" + jobId;
         final List<String> resourceTypes = request.resourceTypes().isEmpty()
             ? List.of(ALL_RESOURCE_TYPES)
@@ -63,7 +63,7 @@ public class MockOneEcosystemClient implements OneEcosystemClient {
      * arbitrarily 202's two times then returns response with where to get the file (200)
      */
     @Override
-    public synchronized OneEcosystemJobStatus jobStatus(UUID jobId) {
+    public synchronized OneEcosystemJobStatus jobStatus(String jobId) {
         MockJob job = jobs.get(jobId);
         if (job == null) {
             return new OneEcosystemJobStatus(400, new OneEcosystemJobStatusResponse(
@@ -126,12 +126,12 @@ public class MockOneEcosystemClient implements OneEcosystemClient {
     }
 
     private static class MockJob {
-        private final UUID jobId;
+        private final String jobId;
         private final List<String> resourceTypes;
         private int polls;
         private boolean complete;
 
-        private MockJob(UUID jobId, List<String> resourceTypes) {
+        private MockJob(String jobId, List<String> resourceTypes) {
             this.jobId = jobId;
             this.resourceTypes = List.copyOf(resourceTypes);
         }
