@@ -88,12 +88,12 @@ public class JobResourceTest {
         final var orgID = FHIRExtractors.getEntityUUID(organizationPrincipal.getOrganization().getId());
         final var queue = new MemoryBatchQueue(100);
 
-        final var jobID = createAndSubmitExternalJob(queue, orgID);
+        final var jobID = createAndSubmitExternalJob(queue, orgID).toString();
 
         when(client.jobStatus(jobID)).thenReturn(new OneEcosystemJobStatus(202, null));
 
         final var resource = new JobResource(queue, client, TEST_BASEURL);
-        final Response response = resource.checkJobStatus(organizationPrincipal, jobID.toString());
+        final Response response = resource.checkJobStatus(organizationPrincipal, jobID);
 
         assertAll(() -> assertEquals(HttpStatus.ACCEPTED_202, response.getStatus()),
                 () -> assertEquals("QUEUED: 0.00%", response.getHeaderString("X-Progress")));
@@ -107,7 +107,7 @@ public class JobResourceTest {
         final var groupID = UUID.randomUUID();
         final var requestUrl = String.format(TEST_JOB_URL, groupID);
 
-        final var jobID = queue.createExternalJob(buildJobQueueBatch(orgID, groupID, requestUrl), false);
+        final var jobID = queue.createExternalJob(buildJobQueueBatch(orgID, groupID, requestUrl), false).toString();
 
         final Instant transactionTime = Instant.now();
         final List<OneEcosystemJobStatusOutput> outputs = JobQueueBatch.validResourceTypes.stream()
@@ -116,11 +116,11 @@ public class JobResourceTest {
                         "/data/" + jobID + "/" + jobID + "-" + resourceType.name() + ".ndjson"))
                 .toList();
 
-        when(client.jobStatus(jobID)).thenReturn(new OneEcosystemJobStatus(200,
-                new OneEcosystemJobStatusResponse(transactionTime, true, outputs, List.of(), jobID)));
+        OneEcosystemJobStatusResponse statusResponse = new OneEcosystemJobStatusResponse(transactionTime, true, outputs, List.of(), jobID);
+        when(client.jobStatus(jobID)).thenReturn(new OneEcosystemJobStatus(200, statusResponse));
 
         final var resource = new JobResource(queue, client, TEST_BASEURL);
-        final Response response = resource.checkJobStatus(organizationPrincipal, jobID.toString());
+        final Response response = resource.checkJobStatus(organizationPrincipal, jobID);
 
         assertEquals(HttpStatus.OK_200, response.getStatus());
 
@@ -142,16 +142,15 @@ public class JobResourceTest {
         final var queue = new MemoryBatchQueue(100);
         final var groupID = UUID.randomUUID();
 
-        final var jobID = queue.createExternalJob(buildJobQueueBatch(orgID, groupID, String.format(TEST_JOB_URL, groupID)),  false);
+        final var jobID = queue.createExternalJob(buildJobQueueBatch(orgID, groupID, String.format(TEST_JOB_URL, groupID)),  false).toString();
 
-        final List<String> partialErrors = List.of(
-                "Failed to retrieve ExplanationOfBenefit data for 3 of 150 patients: BFD returned 504 Gateway Timeout");
+        final List<String> partialErrors = List.of("Failed to retrieve ExplanationOfBenefit data for 3 of 150 patients: BFD returned 504 Gateway Timeout");
 
-        when(client.jobStatus(jobID)).thenReturn(new OneEcosystemJobStatus(200,
-                new OneEcosystemJobStatusResponse(Instant.now(), true, List.of(), partialErrors, jobID)));
+        OneEcosystemJobStatusResponse statusResponse = new OneEcosystemJobStatusResponse(Instant.now(), true, List.of(), partialErrors, jobID);
+        when(client.jobStatus(jobID)).thenReturn(new OneEcosystemJobStatus(200, statusResponse));
 
         final var resource = new JobResource(queue, client, TEST_BASEURL);
-        final Response response = resource.checkJobStatus(organizationPrincipal, jobID.toString());
+        final Response response = resource.checkJobStatus(organizationPrincipal, jobID);
 
         assertEquals(HttpStatus.OK_200, response.getStatus());
         final var completion = (JobCompletionModel) response.getEntity();
@@ -169,19 +168,17 @@ public class JobResourceTest {
         final var queue = new MemoryBatchQueue(100);
         final var groupID = UUID.randomUUID();
 
-        final var jobID = queue.createExternalJob(buildJobQueueBatch(orgID, groupID, String.format(TEST_JOB_URL, groupID)), false);
-        final var batch = queue.getJobBatches(jobID).getFirst();
+        final var jobUUID = queue.createExternalJob(buildJobQueueBatch(orgID, groupID, String.format(TEST_JOB_URL, groupID)), false);
+        final var batch = queue.getJobBatches(jobUUID).getFirst();
+        final var jobID = jobUUID.toString();
 
-        final List<String> fatalErrors = List.of(
-                "BCDA job aborted: downstream BFD service was unreachable after 3 retries");
+        final List<String> fatalErrors = List.of("BCDA job aborted: downstream BFD service was unreachable after 3 retries");
 
-        when(client.jobStatus(jobID)).thenReturn(new OneEcosystemJobStatus(500,
-                new OneEcosystemJobStatusResponse(Instant.now(), true, List.of(), fatalErrors, jobID)));
+        OneEcosystemJobStatusResponse statusResponse = new OneEcosystemJobStatusResponse(Instant.now(), true, List.of(), fatalErrors, jobID);
+        when(client.jobStatus(jobID)).thenReturn(new OneEcosystemJobStatus(500, statusResponse));
 
         final var resource = new JobResource(queue, client, TEST_BASEURL);
-        String jobString = jobID.toString();
-        JobQueueFailure exception = assertThrows(JobQueueFailure.class,
-                () -> resource.checkJobStatus(organizationPrincipal, jobString));
+        JobQueueFailure exception = assertThrows(JobQueueFailure.class, () -> resource.checkJobStatus(organizationPrincipal, jobID));
         assertEquals(String.format("Operation on Job(%s) Batch(%s) failed for reason: Batch failed", jobID, batch.getBatchID()), exception.getMessage());
     }
 
@@ -192,14 +189,14 @@ public class JobResourceTest {
         final var queue = new MemoryBatchQueue(100);
         final var groupID = UUID.randomUUID();
 
-        final var jobID = queue.createExternalJob(buildJobQueueBatch(orgID, groupID, String.format(TEST_JOB_URL, groupID)), false);
+        final var jobID = queue.createExternalJob(buildJobQueueBatch(orgID, groupID, String.format(TEST_JOB_URL, groupID)), false).toString();
 
-        when(client.jobStatus(jobID)).thenReturn(new OneEcosystemJobStatus(400,
-                new OneEcosystemJobStatusResponse(Instant.now(), true, List.of(),
-                        List.of("No job found with ID " + jobID), jobID)));
+        List<String> unknownErrors = List.of("No job found with ID " + jobID);
+        OneEcosystemJobStatusResponse statusResponse = new OneEcosystemJobStatusResponse(Instant.now(), true, List.of(), unknownErrors, jobID);
+        when(client.jobStatus(jobID)).thenReturn(new OneEcosystemJobStatus(400, statusResponse));
 
         final var resource = new JobResource(queue, client, TEST_BASEURL);
-        final Response response = resource.checkJobStatus(organizationPrincipal, jobID.toString());
+        final Response response = resource.checkJobStatus(organizationPrincipal, jobID);
 
         assertEquals(HttpStatus.NOT_FOUND_404, response.getStatus());
     }
@@ -211,18 +208,17 @@ public class JobResourceTest {
         final var queue = new MemoryBatchQueue(100);
         final var groupID = UUID.randomUUID();
 
-        final var jobID = queue.createExternalJob(buildJobQueueBatch(orgID, groupID, String.format(TEST_JOB_URL, groupID)),  false);
-        final var batch = queue.getJobBatches(jobID).getFirst();
+        final var jobUUID = queue.createExternalJob(buildJobQueueBatch(orgID, groupID, String.format(TEST_JOB_URL, groupID)),  false);
+        final var batch = queue.getJobBatches(jobUUID).getFirst();
+        final var jobID = jobUUID.toString();
 
-        OneEcosystemJobStatus status = new OneEcosystemJobStatus(503,
-                new OneEcosystemJobStatusResponse(Instant.now(), true, List.of(), List.of(), jobID));
+        OneEcosystemJobStatusResponse statusResponse = new OneEcosystemJobStatusResponse(Instant.now(), true, List.of(), List.of(), jobID);
+        OneEcosystemJobStatus status = new OneEcosystemJobStatus(503, statusResponse);
         when(client.jobStatus(jobID)).thenReturn(status);
 
         final var resource = new JobResource(queue, client, TEST_BASEURL);
 
-        String jobString = jobID.toString();
-        JobQueueFailure exception = assertThrows(JobQueueFailure.class,
-                () -> resource.checkJobStatus(organizationPrincipal, jobString));
+        JobQueueFailure exception = assertThrows(JobQueueFailure.class, () -> resource.checkJobStatus(organizationPrincipal, jobID));
         assertEquals(String.format("Operation on Job(%s) Batch(%s) failed for reason: Export job returned unrecognized status code: %s", jobID, batch.getBatchID(), status.statusCode()), exception.getMessage());
     }
 
@@ -233,18 +229,18 @@ public class JobResourceTest {
         final var organizationPrincipalWrong = APITestHelpers.makeOrganizationPrincipal(OTHER_ORGANIZATION);
         final var queue = new MemoryBatchQueue(100);
 
-        final var jobID = createAndSubmitExternalJob(queue, orgIDCorrect);
+        final var jobID = createAndSubmitExternalJob(queue, orgIDCorrect).toString();
 
-        when(client.jobStatus(jobID)).thenReturn(new OneEcosystemJobStatus(200,
-                new OneEcosystemJobStatusResponse(Instant.now(), true, List.of(), List.of(), jobID)));
+        OneEcosystemJobStatusResponse statusResponse = new OneEcosystemJobStatusResponse(Instant.now(), true, List.of(), List.of(), jobID);
+        when(client.jobStatus(jobID)).thenReturn(new OneEcosystemJobStatus(200, statusResponse));
 
         final var resource = new JobResource(queue, client, TEST_BASEURL);
 
-        final Response responseWrong = resource.checkJobStatus(organizationPrincipalWrong, jobID.toString());
+        final Response responseWrong = resource.checkJobStatus(organizationPrincipalWrong, jobID);
         assertAll(() -> assertEquals(HttpStatus.UNAUTHORIZED_401, responseWrong.getStatus()),
                 () -> assertEquals("Invalid organization for job", responseWrong.getEntity()));
 
-        final Response responseRight = resource.checkJobStatus(organizationPrincipalCorrect, jobID.toString());
+        final Response responseRight = resource.checkJobStatus(organizationPrincipalCorrect, jobID);
         assertEquals(HttpStatus.OK_200, responseRight.getStatus());
     }
 
@@ -255,14 +251,14 @@ public class JobResourceTest {
         final var queue = new MemoryBatchQueue(100);
         final var groupID = UUID.randomUUID();
 
-        final var jobID = queue.createExternalJob(buildJobQueueBatch(orgID, groupID, String.format(TEST_JOB_URL, groupID)), false);
+        final var jobID = queue.createExternalJob(buildJobQueueBatch(orgID, groupID, String.format(TEST_JOB_URL, groupID)), false).toString();
 
         final List<String> errors = List.of("BFD returned 504 Gateway Timeout for 3 of 150 patients");
-        when(client.jobStatus(jobID)).thenReturn(new OneEcosystemJobStatus(200,
-                new OneEcosystemJobStatusResponse(Instant.now(), true, List.of(), errors, jobID)));
+        OneEcosystemJobStatusResponse statusResponse = new OneEcosystemJobStatusResponse(Instant.now(), true, List.of(), errors, jobID);
+        when(client.jobStatus(jobID)).thenReturn(new OneEcosystemJobStatus(200, statusResponse));
 
         final var resource = new JobResource(queue, client, TEST_BASEURL);
-        final Response response = resource.getJobErrors(organizationPrincipal, jobID.toString());
+        final Response response = resource.getJobErrors(organizationPrincipal, jobID);
 
         assertEquals(HttpStatus.OK_200, response.getStatus());
         final OperationOutcome outcome = (OperationOutcome) response.getEntity();
