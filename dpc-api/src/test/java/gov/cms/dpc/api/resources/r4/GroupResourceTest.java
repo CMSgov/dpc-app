@@ -190,7 +190,7 @@ public class GroupResourceTest extends AbstractSecureApplicationTest {
 
     @Test
     void testCreateInvalidGroup() throws IOException, URISyntaxException {
-        Provenance provenance = createProvenance(ORGANIZATION_ID, "Practitioner/" + UUID.randomUUID(), List.of());
+        Provenance provenance = createProvenance(ORGANIZATION_ID, "Practitioner/" + UUID.randomUUID(), List.of(UUID.randomUUID().toString()));
 
         URL url = new URI(getBaseURL() + "/Group").toURL();
         HttpURLConnection conn = (HttpURLConnection) url.openConnection();
@@ -284,7 +284,10 @@ public class GroupResourceTest extends AbstractSecureApplicationTest {
 
         assertEquals(group.getIdentifierFirstRep().getValue(), foundGroup.getIdentifierFirstRep().getValue());
 
-        // delete group here once available
+        client.delete()
+                .resource(foundGroup)
+                .encodedJson()
+                .execute();
     }
 
     @Test
@@ -384,7 +387,6 @@ public class GroupResourceTest extends AbstractSecureApplicationTest {
         assertThrows(ResourceNotFoundException.class, notFoundRead::execute,
                 "Organization B should not be able to retrieve group from another organization (Org A)");
 
-        // delete groups when available
     }
 
     @Test
@@ -454,11 +456,13 @@ public class GroupResourceTest extends AbstractSecureApplicationTest {
         final IGenericClient orgAClient = APIAuthHelpers.buildAuthenticatedClient(ctx, getBaseURL(), orgAContext.getClientToken(), UUID.fromString(orgAContext.getPublicKeyId()), orgAContext.getPrivateKey());
         final IGenericClient orgBClient = APIAuthHelpers.buildAuthenticatedClient(ctx, getBaseURL(), orgBContext.getClientToken(), UUID.fromString(orgBContext.getPublicKeyId()), orgBContext.getPrivateKey());
 
+        final Patient orgAPatient = createAndSubmitPatient(orgAContext.getOrgId(), orgAClient);
         Practitioner orgAPractitioner = createAndSubmitPractitioner(orgAContext.getOrgId(), orgAClient);
-        Group orgAGroup = createAndSubmitGroup(orgAContext.getOrgId(), orgAPractitioner, List.of(), orgAClient);
+        Group orgAGroup = createAndSubmitGroup(orgAContext.getOrgId(), orgAPractitioner, Collections.singletonList(orgAPatient.getIdElement().getValue()), orgAClient);
 
+        final Patient orgBPatient = createAndSubmitPatient(orgBContext.getOrgId(), orgBClient);
         Practitioner orgBPractitioner = createAndSubmitPractitioner(orgBContext.getOrgId(), orgBClient);
-        createAndSubmitGroup(orgBContext.getOrgId(), orgBPractitioner, List.of(), orgBClient);
+        createAndSubmitGroup(orgBContext.getOrgId(), orgBPractitioner, Collections.singletonList(orgBPatient.getIdElement().getValue()), orgBClient);
 
         Bundle results = orgAClient.search()
                 .forResource(DPCResourceType.Group.toString())
