@@ -85,7 +85,7 @@ public class JobResource {
         }
 
         // Get JobStatus from the external client
-        final OneEcosystemJobStatus status = this.client.jobStatus(jobUUID);
+        final OneEcosystemJobStatus status = this.client.jobStatus(jobID);
 
         Response.ResponseBuilder builder = Response.noContent();
 
@@ -134,7 +134,7 @@ public class JobResource {
             return Response.status(HttpStatus.UNAUTHORIZED_401).entity("Invalid organization for job").build();
         }
 
-        final OneEcosystemJobStatus status = this.client.jobStatus(jobUUID);
+        final OneEcosystemJobStatus status = this.client.jobStatus(jobID);
         final List<String> errors = status.body() != null ? status.body().error() : List.of();
 
         return Response.ok(buildOperationOutcome(errors)).build();

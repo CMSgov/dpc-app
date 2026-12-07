@@ -273,7 +273,8 @@ public class GroupResource {
         final String requestUrl = APIHelpers.fetchRequestUrl(request);
 
         // Send export request to shared backend
-        final OneEcosystemExportRequest exportRequest = new OneEcosystemExportRequest(attributedMbis, sinceInstant, resourceNames, null);
+        String exportQuery = this.baseURL + "/Group/" + groupID + "/$export";
+        final OneEcosystemExportRequest exportRequest = new OneEcosystemExportRequest(attributedMbis, sinceInstant, resourceNames, exportQuery);
         final String requestTime = SplunkTimestamp.getSplunkTimestamp();
         final OneEcosystemExportResponse exportResponse = this.oneEcosystemClient.export(exportRequest);
         if (exportResponse.statusCode() != 202) {
