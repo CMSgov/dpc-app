@@ -13,15 +13,16 @@
 /dpc/prod/web-portal/cpi_api_gw_base_url: ENC[AES256_GCM,data:cytb95+SFeqNcfmesflWOyM4cJk0bKROC2VhXtOT,iv:wvJR2nj5VVlCW0lQD+71/MOAT2NSXDQG5p/gg2Kikzo=,tag:cQMM2UPsf79AXykus8fTrg==,type:str]
 /dpc/prod/web-portal/cpi_api_gw_client_id: ENC[AES256_GCM,data:+1AYe4l1ZtIPcoFeNDAtp6m2SUM=,iv:n5AncRdP73Z3hjcUhcl/ClkCrUB57S0nRPO1Az/zzKI=,tag:wCKcbasXtEwYa01aVXsvng==,type:str]
 /dpc/prod/web-portal/cpi_api_gw_client_secret: ENC[AES256_GCM,data:sZclW0F9Oe62FR7D6Zz+Y0LreniF9o6I0vTVpn9Xbmqba44KkVSPQ0slcgaIEvTPDleFATKvyMJYDr7L2bKSPA==,iv:8OYbMIq03o1d2PVGM5vXYIhVsP92iKL15LMTS/JRc5U=,tag:t2xtk9iS4FpG3XFk2pjchQ==,type:str]
+/dpc/prod/oneecosystem/privatelink_service_name: ENC[AES256_GCM,data:ro8gDXlHSFGuqU/+UWdCk4k5V1CleBtqI2c5eIyyMf5ZgFFnSxc0hqnYdRsFrUxG+UgGXnBvXQ==,iv:5+GEIeISCEoMZazd9SLU5tIq5Oa3GW/Q86BdYBgLSaE=,tag:qkh4LRO2ZBj6uq+o6fwNEw==,type:str]
 sops:
   kms:
     - arn: arn:aws:kms:us-east-1:${ACCOUNT_ID}:alias/dpc-prod
-      aws_profile: ""
       created_at: "2026-02-24T19:46:01Z"
       enc: AQICAHhNpEKO9SHE//bg9rfjqqIKCtODlTsy5G1GVvT0FfmHagEhZuwrrACDbLCw6TXIzvE6AAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMNqEr8VcOEr+8TMznAgEQgDuRH0h5SEvcm+FYYpwqycm3ORFOAmOezzPgF+NGXiK2EvNNErMOCYp28xEbERFNAzfvtf3Xp3I3N0geXw==
-    - arn: arn:aws:kms:us-west-2:${ACCOUNT_ID}:alias/dpc-prod
       aws_profile: ""
+    - arn: arn:aws:kms:us-west-2:${ACCOUNT_ID}:alias/dpc-prod
       created_at: "2026-02-24T19:46:11Z"
       enc: AQICAHjgOVH6vKv/vT7Ugq8lVNuajbWIVNXc6apsO+9oPWq1jAGEhxlmXbPXxR2nk2cB8eCkAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMvlTuL7odaUh4qup0AgEQgDuhJYKr7WLjalsnY2TrVfM+a+xLzuB3e8kEEzp5ITaH23vo5UVZEbIchxv4NBczKc0X3adhs9wBKdNIaQ==
+      aws_profile: ""
   unencrypted_regex: /nonsensitive/
   version: 3.13.3
