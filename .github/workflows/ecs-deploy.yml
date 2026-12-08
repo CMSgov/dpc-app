@@ -83,7 +83,7 @@ jobs:
     secrets: inherit
   deploy:
     name: Deploy
-    needs: 'Update sops parameters'
+    needs: update-sops
     permissions:
       contents: read
       id-token: write
