@@ -42,6 +42,7 @@ import org.hl7.fhir.r4.model.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.io.UncheckedIOException;
 import java.net.URI;
 import java.time.Instant;
 import java.time.OffsetDateTime;
@@ -276,11 +277,26 @@ public class GroupResource {
         String exportQuery = this.baseURL + "/Group/" + groupID + "/$export";
         final OneEcosystemExportRequest exportRequest = new OneEcosystemExportRequest(attributedMbis, sinceInstant, resourceNames, exportQuery);
         final String requestTime = SplunkTimestamp.getSplunkTimestamp();
-        final OneEcosystemExportResponse exportResponse = this.oneEcosystemClient.export(exportRequest);
+
+        final OneEcosystemExportResponse exportResponse;
+        try {
+            exportResponse = this.oneEcosystemClient.export(exportRequest);
+        } catch (UncheckedIOException | IllegalStateException e) {
+            logger.error("dpcMetric=oneEcosystemClientError,orgId={},orgNpi={},requestTime={},reason={}",
+                    orgID, orgNPI, requestTime, e.getMessage());
+            throw new WebApplicationException(Response.status(HttpStatus.SC_BAD_GATEWAY)
+                    .type(FHIR_JSON)
+                    .entity(buildOperationOutcome("Unable to reach the export service to start the export job: " + e.getMessage()))
+                    .build());
+        }
+
         if (exportResponse.statusCode() != 202) {
             logger.error("dpcMetric=exportRequestFailed,orgId={},orgNpi={},statusCode={},requestTime={}",
                     orgID, orgNPI, exportResponse.statusCode(), requestTime);
-            throw new WebApplicationException("Unable to start export job", HttpStatus.SC_BAD_GATEWAY);
+            throw new WebApplicationException(Response.status(HttpStatus.SC_BAD_GATEWAY)
+                    .type(FHIR_JSON)
+                    .entity(buildOperationOutcome("The export service rejected the export request: backend status code " + exportResponse.statusCode()))
+                    .build());
         }
 
         logger.info("dpcMetric=exportRequestSent,orgId={},orgNpi={},statusCode={},requestTime={}",
@@ -331,6 +347,15 @@ public class GroupResource {
                 .map(entry -> (Patient) entry.getResource())
                 .map(FHIRExtractors::getPatientMBI)
                 .toList();
+    }
+
+    private static OperationOutcome buildOperationOutcome(String error) {
+        final OperationOutcome outcome = new OperationOutcome();
+        outcome.addIssue()
+                .setSeverity(OperationOutcome.IssueSeverity.ERROR)
+                .setCode(OperationOutcome.IssueType.PROCESSING)
+                .setDiagnostics(error);
+        return outcome;
     }
 
     private UUID extractJobId(String contentLocation) {

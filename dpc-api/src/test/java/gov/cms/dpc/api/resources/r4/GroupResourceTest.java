@@ -42,6 +42,7 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.URL;
 import java.security.GeneralSecurityException;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
@@ -647,6 +648,12 @@ public class GroupResourceTest extends AbstractSecureApplicationTest {
             final int responseCode = conn.getResponseCode();
             assertEquals(HttpStatus.BAD_GATEWAY_502, responseCode, "Expected export kick-off to fail when the backend rejects the request");
 
+            final String body = Arrays.toString(conn.getErrorStream().readAllBytes());
+            final OperationOutcome outcome = (OperationOutcome) ctx.newJsonParser().parseResource(body);
+            assertAll(() -> assertEquals(1, outcome.getIssue().size()),
+                    () -> assertEquals(OperationOutcome.IssueSeverity.ERROR, outcome.getIssueFirstRep().getSeverity()),
+                    () -> assertTrue(outcome.getIssueFirstRep().getDiagnostics().contains("The export service rejected the export request")));
+
             final String expectedPattern = "dpcMetric=exportRequestFailed,orgId=" + Pattern.quote(orgContext.getOrgId())
                     + ",orgNpi=" + Pattern.quote(orgContext.getNpi())
                     + ",statusCode=500,requestTime=.+";
@@ -654,6 +661,54 @@ public class GroupResourceTest extends AbstractSecureApplicationTest {
             assertTrue(listAppender.list.stream()
                             .anyMatch(event -> event.getFormattedMessage().matches(expectedPattern)),
                     "Expected an exportRequestFailed error log on a failed export kick-off, matching org and status exactly");
+
+            conn.disconnect();
+        } finally {
+            listAppender.stop();
+        }
+    }
+
+    @Test
+    void testExportLogsOneEcosystemUnreachable() throws GeneralSecurityException, IOException, URISyntaxException, ParseException {
+        final TestOrganizationContext orgContext = registerAndSetupNewOrg();
+        final IGenericClient client = APIAuthHelpers.buildAuthenticatedClient(ctx, getBaseURL(), orgContext.getClientToken(), UUID.fromString(orgContext.getPublicKeyId()), orgContext.getPrivateKey());
+
+        final Practitioner practitioner = createAndSubmitPractitioner(orgContext.getOrgId(), client);
+        final Patient patient = createAndSubmitPatient(MockOneEcosystemClient.TEST_PATIENT_EXPORT_UNREACHABLE, orgContext.getOrgId(), client);
+        final Group group = createAndSubmitGroup(orgContext.getOrgId(), practitioner, Collections.singletonList(patient.getIdElement().getValue()), client);
+
+        Logger groupResourceLogger = (Logger) LoggerFactory.getLogger(GroupResource.class);
+        ListAppender<ILoggingEvent> listAppender = new ListAppender<>();
+        try {
+            listAppender.start();
+            groupResourceLogger.addAppender(listAppender);
+
+            final URL url = new URI(getBaseURL() + "/Group/" + group.getIdElement().getIdPart() + "/$export").toURL();
+            final HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+            conn.setRequestMethod(HttpMethod.GET);
+            conn.setRequestProperty(HttpHeaders.ACCEPT, FHIR_JSON);
+            conn.setRequestProperty("Prefer", "respond-async");
+
+            final APIAuthHelpers.AuthResponse auth = APIAuthHelpers.jwtAuthFlow(
+                    getBaseURL(), orgContext.getClientToken(), UUID.fromString(orgContext.getPublicKeyId()), orgContext.getPrivateKey());
+            conn.setRequestProperty(HttpHeaders.AUTHORIZATION, "Bearer " + auth.accessToken);
+
+            final int responseCode = conn.getResponseCode();
+            assertEquals(HttpStatus.BAD_GATEWAY_502, responseCode, "Expected export kick-off to fail when the backend is unreachable");
+
+            final String body = new String(conn.getErrorStream().readAllBytes());
+            final OperationOutcome outcome = (OperationOutcome) ctx.newJsonParser().parseResource(body);
+            assertAll(() -> assertEquals(1, outcome.getIssue().size()),
+                    () -> assertEquals(OperationOutcome.IssueSeverity.ERROR, outcome.getIssueFirstRep().getSeverity()),
+                    () -> assertTrue(outcome.getIssueFirstRep().getDiagnostics().contains("Unable to reach the export service to start the export job")));
+
+            final String expectedPattern = "dpcMetric=oneEcosystemUnreachable,orgId=" + Pattern.quote(orgContext.getOrgId())
+                    + ",orgNpi=" + Pattern.quote(orgContext.getNpi())
+                    + ",requestTime=.+,reason=.+";
+
+            assertTrue(listAppender.list.stream()
+                            .anyMatch(event -> event.getFormattedMessage().matches(expectedPattern)),
+                    "Expected an oneEcosystemUnreachable error log when the backend cannot be reached");
 
             conn.disconnect();
         } finally {

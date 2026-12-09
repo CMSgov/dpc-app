@@ -37,6 +37,8 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.slf4j.LoggerFactory;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -492,6 +494,57 @@ public class GroupResourceUnitTest {
                 resource.export(organizationPrincipal, groupId, RESOURCE_TYPES, FHIRMediaTypes.NDJSON, since, "respond-async", request));
         assertEquals(HttpStatus.SC_BAD_GATEWAY, exception.getResponse().getStatus(), "Expected a 502 when BCDA does not return 202");
 
+        final OperationOutcome outcome = (OperationOutcome) exception.getResponse().getEntity();
+        assertAll(() -> assertEquals(1, outcome.getIssue().size()),
+                () -> assertEquals(OperationOutcome.IssueSeverity.ERROR, outcome.getIssueFirstRep().getSeverity()),
+                () -> assertEquals(OperationOutcome.IssueType.PROCESSING, outcome.getIssueFirstRep().getCode()),
+                () -> assertTrue(outcome.getIssueFirstRep().getDiagnostics().contains("The export service rejected the export request")),
+                () -> assertTrue(outcome.getIssueFirstRep().getDiagnostics().contains("500")));
+
         checkLog(Level.ERROR, "exportRequestFailed", orgId, orgNpi, 500);
+    }
+
+    @Test
+    void testExportThrowsOperationOutcomeWhenServiceUnreachable() {
+        Organization organization = new Organization();
+        String orgId = UUID.randomUUID().toString();
+        organization.setId(orgId);
+        OrganizationPrincipal organizationPrincipal = new OrganizationPrincipal(organization);
+
+        String groupId = UUID.randomUUID().toString();
+        Group group = new Group();
+        group.setId(groupId);
+        group.addMember().setEntity(new Reference("Patient/" + UUID.randomUUID()));
+
+        stubOrgAndProviderNpi(organizationPrincipal, group);
+
+        when(attributionClient.getOrganization(UUID.fromString(orgId))).thenReturn(organization);
+        when(attributionClient.getRoster(UUID.fromString(groupId))).thenReturn(group);
+
+        Bundle patients = new Bundle();
+        patients.addEntry(new Bundle.BundleEntryComponent().setResource(APITestHelpers.createPatientWithMbi("9S79A00AA00")));
+        when(attributionClient.getAttributedPatients(UUID.fromString(groupId), true)).thenReturn(patients);
+
+        when(oneEcosystemClient.export(any())).thenThrow(new UncheckedIOException(new IOException("connection refused")));
+
+        when(request.getRequestURL()).thenReturn(new StringBuffer("http://localhost:3002/v3/Group/" + groupId + "/$export"));
+
+        String since = "2020-05-26T16:43:01.780Z";
+        WebApplicationException exception = assertThrows(WebApplicationException.class, () ->
+                resource.export(organizationPrincipal, groupId, RESOURCE_TYPES, FHIRMediaTypes.NDJSON, since, "respond-async", request));
+        assertEquals(HttpStatus.SC_BAD_GATEWAY, exception.getResponse().getStatus(), "Expected a 502 when the export backend is unreachable");
+
+        final OperationOutcome outcome = (OperationOutcome) exception.getResponse().getEntity();
+        assertAll(() -> assertEquals(1, outcome.getIssue().size()),
+                () -> assertEquals(OperationOutcome.IssueSeverity.ERROR, outcome.getIssueFirstRep().getSeverity()),
+                () -> assertEquals(OperationOutcome.IssueType.PROCESSING, outcome.getIssueFirstRep().getCode()),
+                () -> assertTrue(outcome.getIssueFirstRep().getDiagnostics().contains("Unable to reach the export service to start the export job")),
+                () -> assertTrue(outcome.getIssueFirstRep().getDiagnostics().contains("connection refused")));
+
+        final ILoggingEvent event = logAppender.list.stream()
+                .filter(e -> e.getFormattedMessage().contains("dpcMetric=oneEcosystemClientError"))
+                .toList()
+                .getLast();
+        assertEquals(Level.ERROR, event.getLevel());
     }
 }
