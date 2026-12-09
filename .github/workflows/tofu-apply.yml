@@ -62,4 +62,4 @@ jobs:
         run: |
           tofu init -var env=$ENV -reconfigure | "$STDOUT_TO_CWLOGS_SCRIPT"
           tofu plan -var env=$ENV -out=tfplan | "$STDOUT_TO_CWLOGS_SCRIPT"
-          tofu apply tfplan | "$STDOUT_TO_CWLOGS_SCRIPT"
+
