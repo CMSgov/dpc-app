@@ -99,19 +99,19 @@ public class AbstractSecureApplicationTest {
     }
 
     @BeforeEach
-    protected void eachSetup() throws IOException {
+    void eachSetup() throws IOException {
 
         // Check health
         APITestHelpers.checkHealth(APPLICATION);
     }
 
     @AfterEach
-    protected void eachShutdown() throws IOException {
+    void eachShutdown() throws IOException {
         APITestHelpers.checkHealth(APPLICATION);
     }
 
     @AfterAll
-    protected static void shutdown() throws IOException {
+    static void shutdown() throws IOException {
         checkAllConnectionsClosed(String.format("http://localhost:%s", APPLICATION.getAdminPort()));
         APPLICATION.after();
     }

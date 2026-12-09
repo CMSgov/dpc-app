@@ -74,6 +74,7 @@ public class DPCAPIModule extends DropwizardAwareModule<DPCAPIConfiguration> {
         // V3 Resources
         binder.bind(gov.cms.dpc.api.resources.r4.BaseResource.class);
         binder.bind(gov.cms.dpc.api.resources.r4.GroupResource.class);
+        binder.bind(gov.cms.dpc.api.resources.r4.JobResource.class);
 
         // DAO
         binder.bind(PublicKeyDAO.class);
@@ -217,7 +218,6 @@ public class DPCAPIModule extends DropwizardAwareModule<DPCAPIConfiguration> {
     public String providesV3URL() {
         return configuration().getPublicURL() + "/v3";
     }
-
 
     @Provides
     @APIV1
