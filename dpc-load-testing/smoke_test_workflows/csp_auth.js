@@ -10,27 +10,29 @@ import { URL } from 'https://jslib.k6.io/url/1.0.0/index.js';
 // the manual verification scripts in scripts/csp_test_scripts.
 const csps = {
   clear: {
+    envs: ['local', 'dev', 'test', 'prod'],
     authorizePath: '/integrations/oauth2/auth',
     scope: 'openid',
   },
   id_me: {
+    envs: ['local', 'dev', 'test', 'prod'],
     authorizePath: '/oauth/authorize',
     scope: 'openid http://idmanagement.gov/ns/assurance/ial/2/aal/2/cms-dpc',
   },
   login_dot_gov: {
+    // Login.gov is not checked in prod yet; add 'prod' here once it's rolled out.
+    envs: ['local', 'dev', 'test'],
     authorizePath: '/openid_connect/authorize',
     acrValues: 'urn:acr.login.gov:verified-facial-match-required',
   },
 };
 
-const portalEnvs = ['local', 'dev', 'test'];
-
 export function checkCspAuthWorkflow(data) {
   const provider = Object.keys(csps)[data.idx];
   const expected = csps[provider];
 
-  if (!portalEnvs.includes(__ENV.ENVIRONMENT)) {
-    console.log(`portal not configured for ${__ENV.ENVIRONMENT} environment`);
+  if (!expected.envs.includes(__ENV.ENVIRONMENT)) {
+    console.log(`${provider} auth not checked in ${__ENV.ENVIRONMENT} environment`);
     return;
   }
 
@@ -115,8 +117,13 @@ export function checkCspAuthWorkflow(data) {
 }
 
 function portalHost() {
-  if (__ENV.ENVIRONMENT !== 'local') {
-    return `https://portal.${__ENV.ENVIRONMENT}.dpc.cmscloud.local`;
+  if (__ENV.ENVIRONMENT === 'local') {
+    return 'http://host.docker.internal:3100';
   }
-  return 'http://host.docker.internal:3100';
+
+  if (__ENV.ENVIRONMENT === 'prod') {
+    return 'https://portal.dpc.cms.gov';
+  }
+  
+  return `https://portal.${__ENV.ENVIRONMENT}.dpc.cmscloud.local`;
 }
