@@ -6,6 +6,7 @@ import gov.cms.dpc.queue.models.JobQueueBatchFile;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Response;
+import org.bouncycastle.jcajce.provider.digest.SHA256;
 import org.bouncycastle.util.encoders.Hex;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -14,10 +15,16 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.attribute.BasicFileAttributes;
+import java.security.DigestInputStream;
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.UUID;
 import java.util.zip.GZIPInputStream;
 
@@ -40,10 +47,64 @@ public class FileManager {
         return getFile(organizationID, fileID, false);
     }
 
-    // v3 files are named *.ndjson and are also compressed, despite the name.  If this is ever fixed we can get rid
-    // of this method, or atleast simplify it
-    public FilePointer getV3File(UUID organizationID, String fileID) {
-        return getFile(organizationID, fileID, true);
+    // v3 files are named *.ndjson, but are always gzip compressed (despite not having a .gz file extension)
+    public FilePointer getV3File(UUID organizationID, String jobID, String fileID) {
+        // Make sure they didn't get cute with the file name
+        if (fileID.isBlank() || !Paths.get(fileID).getFileName().toString().equals(fileID)
+                || fileID.equals(".") || fileID.equals("..") || fileID.contains("\\")) {
+            throw new WebApplicationException("Invalid file name", Response.Status.NOT_FOUND);
+        }
+        final Path directory = getV3JobDirectory(organizationID, jobID);
+        final Path path = directory.resolve(fileID + ".ndjson");
+        final BasicFileAttributes attributes = getV3Attributes(path);
+        if (!attributes.isRegularFile()) {
+            throw new WebApplicationException("Cannot find file", Response.Status.NOT_FOUND);
+        }
+
+        try (InputStream stream = new GZIPInputStream(Files.newInputStream(path))) {
+            final SHA256.Digest digest = new SHA256.Digest();
+            try (DigestInputStream input = new DigestInputStream(stream, digest)) {
+                input.transferTo(OutputStream.nullOutputStream());
+            }
+            return new FilePointer(Hex.toHexString(digest.digest()), attributes.size(),
+                    UUID.fromString(jobID), attributes.lastModifiedTime().toInstant().atOffset(ZoneOffset.UTC),
+                    path.toFile(), true);
+        } catch (NoSuchFileException e) {
+            throw new WebApplicationException("Export file has been purged", e, Response.Status.GONE);
+        } catch (IOException e) {
+            logger.error("Unable to read export file {}", path, e);
+            throw new WebApplicationException("Cannot read file", e, Response.Status.INTERNAL_SERVER_ERROR);
+        }
+    }
+
+    private Path getV3JobDirectory(UUID organizationID, String jobID) {
+        final UUID jobUUID;
+        try {
+            jobUUID = UUID.fromString(jobID);
+        } catch (IllegalArgumentException e) {
+            throw new WebApplicationException("Invalid job ID", Response.Status.NOT_FOUND);
+        }
+        final JobQueueBatch batch = jobQueue.getJobBatches(jobUUID).stream().findFirst()
+                .orElseThrow(() -> new WebApplicationException("Cannot find job", Response.Status.NOT_FOUND));
+        if (!organizationID.equals(batch.getOrgID()) || Boolean.FALSE.equals(batch.isV3())) {
+            throw new WebApplicationException("Cannot find job", Response.Status.NOT_FOUND);
+        }
+        final Path directory = Paths.get(fileLocation).resolve(jobUUID.toString());
+        if (!getV3Attributes(directory).isDirectory()) {
+            throw new WebApplicationException("Cannot find export directory", Response.Status.NOT_FOUND);
+        }
+        return directory;
+    }
+
+    private BasicFileAttributes getV3Attributes(Path path) {
+        try {
+            return Files.readAttributes(path, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+        } catch (NoSuchFileException e) {
+            throw new WebApplicationException("Export file has been purged", e, Response.Status.GONE);
+        } catch (IOException e) {
+            logger.error("Unable to read export path {}", path, e);
+            throw new WebApplicationException("Cannot read export path", e, Response.Status.INTERNAL_SERVER_ERROR);
+        }
     }
 
     private FilePointer getFile(UUID organizationID, String fileID, boolean ndjsonIsCompressed) {
