@@ -32,12 +32,13 @@ development: &development
 
   clear:
     host: <%= ENV['CLEAR_IDP_HOST'] %>
+    issuer_host: <%= ENV['CLEAR_IDP_ISSUER_HOST'] %>
     identifier: <%= ENV['CLEAR_IDP_CLIENT_ID'] %>
     client_secret: <%= ENV['CLEAR_IDP_CLIENT_SECRET'] %>
     authorization_endpoint: <%= "https://#{ENV['CLEAR_IDP_HOST']}/integrations/oauth2/auth" %>
     token_endpoint: <%= "https://#{ENV['CLEAR_IDP_HOST']}/integrations/oauth2/token" %>
     user_info_endpoint: <%= "https://#{ENV['CLEAR_IDP_HOST']}/integrations/userinfo" %>
-    jwks_uri: <%= "https://#{ENV['CLEAR_IDP_HOST']}/integrations/.well-known/jwks.json" %>
+    jwks_uri: <%= "https://#{ENV['CLEAR_IDP_ISSUER_HOST']}/integrations/.well-known/jwks.json" %>
     verification_session_endpoint: <%= "https://#{ENV['CLEAR_IDP_HOST']}/v1/verification_sessions" %>
     redirect_path: '/auth/clear/callback'
     authorize_scope: 'openid'
