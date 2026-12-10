@@ -1,23 +1,21 @@
 package gov.cms.dpc.oneecosystem.client;
 
+import gov.cms.dpc.common.utils.GzipUtil;
 import gov.cms.dpc.oneecosystem.models.OneEcosystemExportRequest;
 import gov.cms.dpc.oneecosystem.models.OneEcosystemExportResponse;
 import gov.cms.dpc.oneecosystem.models.OneEcosystemJobStatus;
 import gov.cms.dpc.oneecosystem.models.OneEcosystemJobStatusOutput;
 import gov.cms.dpc.oneecosystem.models.OneEcosystemJobStatusResponse;
 
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
-import java.util.UUID;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.zip.GZIPOutputStream;
+import java.util.UUID;
 
 public class MockOneEcosystemClient implements OneEcosystemClient {
 
@@ -101,24 +99,10 @@ public class MockOneEcosystemClient implements OneEcosystemClient {
 
     private void writeNdjsonFiles(MockJob job) {
         try {
-            Files.createDirectories(exportPath);
-            byte[] ndjson = "{\"foo\": \"bar\"}\n"
-                .getBytes(StandardCharsets.UTF_8);
-
+            Path jobDirectory = Files.createDirectories(exportPath.resolve(job.jobId));
             for (String resourceType : job.resourceTypes) {
                 String filename = job.jobId + "-" + resourceType + ".ndjson";
-
-                // write unzipped
-                try (FileOutputStream output = new FileOutputStream(exportPath + "/" + filename)) {
-                    output.write(ndjson);
-                }
-                // write gzipped
-                try (
-                    FileOutputStream fos = new FileOutputStream(exportPath + "/" + filename + ".gz");
-                    GZIPOutputStream output = new GZIPOutputStream(fos)
-                ) {
-                    output.write(ndjson);
-                }
+                Files.write(jobDirectory.resolve(filename), GzipUtil.compress("{\"foo\": \"bar\"}\n"));
             }
         } catch (IOException e) {
             throw new UncheckedIOException("Unable to write mock export file", e);

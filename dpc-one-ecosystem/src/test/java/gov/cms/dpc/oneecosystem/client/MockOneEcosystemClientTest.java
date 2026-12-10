@@ -1,10 +1,12 @@
 package gov.cms.dpc.oneecosystem.client;
 
+import gov.cms.dpc.common.utils.GzipUtil;
 import gov.cms.dpc.oneecosystem.models.OneEcosystemExportRequest;
 import gov.cms.dpc.oneecosystem.models.OneEcosystemExportResponse;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
@@ -70,7 +72,7 @@ class MockOneEcosystemClientTest {
     }
 
     @Test
-    void testJobCreatesSixFakeNdjsonFiles() {
+    void testJobCreatesGzippedNdjsonFilesInJobDirectory() throws IOException {
         MockOneEcosystemClient client = new MockOneEcosystemClient(exportPath);
 
         OneEcosystemExportResponse response = client.export(request());
@@ -81,15 +83,12 @@ class MockOneEcosystemClientTest {
         var completedJob = client.jobStatus(jobId);
         assertEquals(200, completedJob.statusCode());
 
-        // verify unzipped that mock files are created
         for (String resourceType : ALL_RESOURCE_TYPES) {
-            Path output = Path.of(exportPath + "/" + jobId + "-" + resourceType + ".ndjson");
+            Path output = exportPath.resolve(jobId).resolve(jobId + "-" + resourceType + ".ndjson");
             assertTrue(Files.exists(output));
-        }
-        // verify gzipped
-        for (String resourceType : ALL_RESOURCE_TYPES) {
-            Path output = Path.of(exportPath + "/" + jobId + "-" + resourceType + ".ndjson.gz");
-            assertTrue(Files.exists(output));
+            assertFalse(Files.exists(exportPath.resolve(jobId + "-" + resourceType + ".ndjson")));
+            assertEquals("{\"foo\": \"bar\"}\n",
+                GzipUtil.decompress(Files.readAllBytes(output)));
         }
     }
 
@@ -108,14 +107,11 @@ class MockOneEcosystemClientTest {
             .toList());
 
         // verify patient files are created
-        assertTrue(Files.exists(Path.of(exportPath + "/" + jobId + "-Patient.ndjson")));
-        assertTrue(Files.exists(Path.of(exportPath + "/" + jobId + "-Patient.ndjson.gz")));
+        assertTrue(Files.exists(exportPath.resolve(jobId).resolve(jobId + "-Patient.ndjson")));
 
         // verify other files are not created
-        assertFalse(Files.exists(Path.of(exportPath + "/" + jobId + "-Coverage.ndjson")));
-        assertFalse(Files.exists(Path.of(exportPath + "/" + jobId + "-Coverage.ndjson.gz")));
-        assertFalse(Files.exists(Path.of(exportPath + "/" + jobId + "-ExplanationOfBenefit.ndjson")));
-        assertFalse(Files.exists(Path.of(exportPath + "/" + jobId + "-ExplanationOfBenefit.ndjson.gz")));
+        assertFalse(Files.exists(exportPath.resolve(jobId).resolve(jobId + "-Coverage.ndjson")));
+        assertFalse(Files.exists(exportPath.resolve(jobId).resolve(jobId + "-ExplanationOfBenefit.ndjson")));
     }
 
     private String getJobIdFromResponse(OneEcosystemExportResponse response) {
