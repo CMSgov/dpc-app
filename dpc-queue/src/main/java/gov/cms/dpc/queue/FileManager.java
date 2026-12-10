@@ -1,6 +1,7 @@
 package gov.cms.dpc.queue;
 
 import gov.cms.dpc.common.annotations.ExportPath;
+import gov.cms.dpc.common.annotations.OneEcosystemExportPath;
 import gov.cms.dpc.queue.models.JobQueueBatch;
 import gov.cms.dpc.queue.models.JobQueueBatchFile;
 import jakarta.inject.Inject;
@@ -33,11 +34,14 @@ public class FileManager {
     private static final Logger logger = LoggerFactory.getLogger(FileManager.class);
 
     private final String fileLocation;
+    private final String oneEcosystemFileLocation;
     private final IJobQueue jobQueue;
 
     @Inject
-    public FileManager(@ExportPath String fileLocation, IJobQueue jobQueue) {
+    public FileManager(@ExportPath String fileLocation, @OneEcosystemExportPath String oneEcosystemFileLocation,
+                       IJobQueue jobQueue) {
         this.fileLocation = fileLocation;
+        this.oneEcosystemFileLocation = oneEcosystemFileLocation;
         this.jobQueue = jobQueue;
     }
 
@@ -89,7 +93,7 @@ public class FileManager {
         if (!organizationID.equals(batch.getOrgID()) || Boolean.FALSE.equals(batch.isV3())) {
             throw new WebApplicationException("Cannot find job", Response.Status.NOT_FOUND);
         }
-        final Path directory = Paths.get(fileLocation).resolve(jobUUID.toString());
+        final Path directory = Paths.get(oneEcosystemFileLocation).resolve(jobUUID.toString());
         if (!getV3Attributes(directory).isDirectory()) {
             throw new WebApplicationException("Cannot find export directory", Response.Status.NOT_FOUND);
         }

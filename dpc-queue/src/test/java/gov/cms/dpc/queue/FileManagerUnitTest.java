@@ -30,6 +30,7 @@ import static org.mockito.Mockito.*;
 
 class FileManagerUnitTest {
 	private final String exportPath = "/tmp";
+	private final String oneEcosystemExportPath = exportPath + "/oneecosystem-data";
 	private final String fileId = "fileId";
 	private final UUID organizationID = UUID.randomUUID();
 	private final UUID batchID = UUID.randomUUID();
@@ -48,7 +49,7 @@ class FileManagerUnitTest {
 		when(batchFile.getChecksum()).thenReturn(new byte[] {1, 2, 3});
 		when(batch.getStartTime()).thenReturn(Optional.of(OffsetDateTime.now()));
 
-		FileManager fileManager = new FileManager(exportPath, queue);
+		FileManager fileManager = new FileManager(exportPath, oneEcosystemExportPath, queue);
 		Path path = Paths.get(String.format("%s/%s.ndjson.gz", exportPath, fileName));
 
 		try (MockedStatic<Files> mockedFiles = mockStatic(Files.class)) {
@@ -72,7 +73,7 @@ class FileManagerUnitTest {
 		when(batchFile.getChecksum()).thenReturn(new byte[] {1, 2, 3});
 		when(batch.getStartTime()).thenReturn(Optional.of(OffsetDateTime.now()));
 
-		FileManager fileManager = new FileManager(exportPath, queue);
+		FileManager fileManager = new FileManager(exportPath, oneEcosystemExportPath, queue);
 		Path path = Paths.get(String.format("%s/%s.ndjson", exportPath, fileName));
 
 		try (MockedStatic<Files> mockedFiles = mockStatic(Files.class)) {
@@ -91,11 +92,13 @@ class FileManagerUnitTest {
 		Path jobDirectory = Files.createDirectory(directory.resolve(jobID.toString()));
 		Path path = jobDirectory.resolve(fileName + ".ndjson");
 		Files.write(path, GzipUtil.compress(content));
+		Path legacyDirectory = Files.createDirectory(directory.resolve("legacy"));
+		Files.write(legacyDirectory.resolve(fileName + ".ndjson"), GzipUtil.compress("wrong root"));
 		Instant modified = Instant.now().minusSeconds(3 * 24 * 60 * 60);
 		Files.setLastModifiedTime(path, FileTime.from(modified));
 		stubV3Job(jobID);
 
-		FileManager fileManager = new FileManager(directory.toString(), queue);
+		FileManager fileManager = new FileManager(directory.resolve("legacy").toString(), directory.toString(), queue);
 		FileManager.FilePointer filePointer = fileManager.getV3File(organizationID, jobID.toString(), fileName);
 		assertEquals(path.toFile(), filePointer.getFile());
 		assertTrue(filePointer.isCompressed());
@@ -117,8 +120,9 @@ class FileManagerUnitTest {
 		String otherJobId = UUID.randomUUID().toString();
 		Path jobDirectory = Files.createDirectory(directory.resolve(jobId));
 		Files.write(jobDirectory.resolve("file.ndjson"), GzipUtil.compress("test"));
-		Files.write(directory.resolve("flat.ndjson"), GzipUtil.compress("legacy"));
-		FileManager fileManager = new FileManager(directory.toString(), queue);
+		Path legacyDirectory = Files.createDirectory(directory.resolve("legacy"));
+		Files.write(legacyDirectory.resolve("legacy.ndjson"), GzipUtil.compress("legacy"));
+		FileManager fileManager = new FileManager(directory.resolve("legacy").toString(), directory.toString(), queue);
 		stubV3Job(jobID);
 
 		assertEquals(Response.Status.NOT_FOUND.getStatusCode(), assertThrows(WebApplicationException.class,
@@ -130,7 +134,7 @@ class FileManagerUnitTest {
 		assertEquals(Response.Status.GONE.getStatusCode(), assertThrows(WebApplicationException.class,
 			() -> fileManager.getV3File(organizationID, jobId, "missing")).getResponse().getStatus());
 		assertEquals(Response.Status.GONE.getStatusCode(), assertThrows(WebApplicationException.class,
-			() -> fileManager.getV3File(organizationID, jobId, "flat")).getResponse().getStatus());
+			() -> fileManager.getV3File(organizationID, jobId, "legacy")).getResponse().getStatus());
 		assertEquals(Response.Status.NOT_FOUND.getStatusCode(), assertThrows(WebApplicationException.class,
 			() -> fileManager.getV3File(organizationID, "not-a-uuid", "file")).getResponse().getStatus());
 	}
@@ -140,7 +144,7 @@ class FileManagerUnitTest {
 		UUID jobID = UUID.randomUUID();
 		String jobId = jobID.toString();
 		stubV3Job(jobID);
-		FileManager fileManager = new FileManager(directory.toString(), queue);
+		FileManager fileManager = new FileManager(directory.resolve("legacy").toString(), directory.toString(), queue);
 
 		assertEquals(Response.Status.GONE.getStatusCode(), assertThrows(WebApplicationException.class,
 			() -> fileManager.getV3File(organizationID, jobId, "file")).getResponse().getStatus());
@@ -154,7 +158,7 @@ class FileManagerUnitTest {
 		Files.writeString(jobDirectory.resolve("corrupt.ndjson"), "not gzip");
 		Files.createDirectory(jobDirectory.resolve("notAFile.ndjson"));
 		stubV3Job(jobID);
-		FileManager fileManager = new FileManager(directory.toString(), queue);
+		FileManager fileManager = new FileManager(directory.resolve("legacy").toString(), directory.toString(), queue);
 
 		assertEquals(Response.Status.INTERNAL_SERVER_ERROR.getStatusCode(), assertThrows(WebApplicationException.class,
 			() -> fileManager.getV3File(organizationID, jobId, "corrupt")).getResponse().getStatus());
@@ -172,7 +176,7 @@ class FileManagerUnitTest {
 	@Test
 	void handlesMissingBatchFile() {
 		when(queue.getJobBatchFile(organizationID, fileId)).thenReturn(Optional.empty());
-		FileManager fileManager = new FileManager(exportPath, queue);
+		FileManager fileManager = new FileManager(exportPath, oneEcosystemExportPath, queue);
 		WebApplicationException e = assertThrows(WebApplicationException.class, () -> fileManager.getFile(organizationID, fileId));
 		assertEquals(Response.Status.NOT_FOUND.getStatusCode(), e.getResponse().getStatus());
 	}
@@ -184,7 +188,7 @@ class FileManagerUnitTest {
 		when(queue.getJobBatchFile(organizationID, fileId)).thenReturn(Optional.of(batchFile));
 		when(queue.getBatch(batchID)).thenReturn(Optional.empty());
 
-		FileManager fileManager = new FileManager(exportPath, queue);
+		FileManager fileManager = new FileManager(exportPath, oneEcosystemExportPath, queue);
 		WebApplicationException e = assertThrows(WebApplicationException.class, () -> fileManager.getFile(organizationID, fileId));
 		assertEquals(Response.Status.NOT_FOUND.getStatusCode(), e.getResponse().getStatus());
 	}
@@ -199,7 +203,7 @@ class FileManagerUnitTest {
 		when(batchFile.getFileName()).thenReturn(fileName);
 		when(batchFile.getBatchID()).thenReturn(batchID);
 
-		FileManager fileManager = new FileManager(exportPath, queue);
+		FileManager fileManager = new FileManager(exportPath, oneEcosystemExportPath, queue);
 		WebApplicationException e = assertThrows(WebApplicationException.class, () -> fileManager.getFile(batchFile));
 		assertEquals(Response.Status.INTERNAL_SERVER_ERROR.getStatusCode(), e.getResponse().getStatus());
 	}

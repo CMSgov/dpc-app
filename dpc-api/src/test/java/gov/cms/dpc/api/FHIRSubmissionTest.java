@@ -63,7 +63,7 @@ class FHIRSubmissionTest {
     private static final String TEST_BASE_URL = "http://localhost:3002/v1";
     private static final UUID AGGREGATOR_ID = UUID.randomUUID();
     private static final IJobQueue queue = spy(MemoryBatchQueue.class);
-    private static final FileManager fileManager = new FileManager("/tmp", queue);
+    private static final FileManager fileManager = new FileManager("/tmp", "/tmp/oneecosystem-data", queue);
     private static final DataService dataService = new DataService(queue, FhirContext.forDstu3(), "/tmp", 1, fileManager);
     private static final IGenericClient client = mock(IGenericClient.class);
     private static final BlueButtonClient bfdClient = mock(BlueButtonClient.class);

@@ -36,7 +36,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class DataResourceTest extends AbstractSecureApplicationTest {
 
 	private static DistributedBatchQueue queue;
-	private final String exportPath = getExportPath();
+	private final String exportPath = getOneEcosystemExportPath();
 
 	@BeforeAll
 	static void configDb() {

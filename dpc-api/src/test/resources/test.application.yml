@@ -141,6 +141,7 @@ attributionHealthCheckURL: ${ATTRIBUTION_HEALTHCHECK_URL:-"http://localhost:9902
 authenticationDisabled: ${AUTH_DISABLED:-false}
 
 exportPath: ${EXPORT_PATH:-"/tmp"}
+oneEcosystemExportPath: ${ONE_ECOSYSTEM_EXPORT_PATH:-"/tmp/oneecosystem-data"}
 
 httpClient:
   timeout: 5s
