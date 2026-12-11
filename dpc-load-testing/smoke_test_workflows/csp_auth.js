@@ -1,0 +1,129 @@
+/*global console*/
+/* eslint no-console: "off" */
+
+import { check } from 'k6';
+import http from 'k6/http';
+import { parseHTML } from 'k6/html';
+import { URL } from 'https://jslib.k6.io/url/1.0.0/index.js';
+
+// Expected authorize-request shape per CSP, derived from config/csp.yml and
+// the manual verification scripts in scripts/csp_test_scripts.
+const csps = {
+  clear: {
+    envs: ['local', 'dev', 'test', 'prod'],
+    authorizePath: '/integrations/oauth2/auth',
+    scope: 'openid',
+  },
+  id_me: {
+    envs: ['local', 'dev', 'test', 'prod'],
+    authorizePath: '/oauth/authorize',
+    scope: 'openid http://idmanagement.gov/ns/assurance/ial/2/aal/2/cms-dpc',
+  },
+  login_dot_gov: {
+    // Login.gov is not checked in prod yet; add 'prod' here once it's rolled out.
+    envs: ['local', 'dev', 'test'],
+    authorizePath: '/openid_connect/authorize',
+    acrValues: 'urn:acr.login.gov:verified-facial-match-required',
+  },
+};
+
+export function checkCspAuthWorkflow(data) {
+  const provider = Object.keys(csps)[data.idx];
+  const expected = csps[provider];
+
+  if (!expected.envs.includes(__ENV.ENVIRONMENT)) {
+    console.log(`${provider} auth not checked in ${__ENV.ENVIRONMENT} environment`);
+    return;
+  }
+
+  const host = portalHost();
+  const signInUrl = `${host}/users/sign_in`;
+
+  // Step 1: load sign-in page, pull the CSRF token from this provider's button_to form
+  const signInResponse = http.get(signInUrl);
+  const doc = parseHTML(signInResponse.body);
+  const authenticityToken = doc
+    .find(`form[action*="auth/${provider}"] input[name=authenticity_token]`)
+    .attr('value');
+
+  const checkSignIn = check(signInResponse, {
+    [`${provider}: sign in page returns 200`]: res => res.status === 200,
+    [`${provider}: sign in page has ${provider} form`]: () => !!authenticityToken,
+  });
+
+  if (!checkSignIn) {
+    console.error(signInResponse.status, signInResponse.body);
+    return;
+  }
+
+  // Step 2: begin the omniauth request phase; portal should 302 to the CSP
+  const authorizeResponse = http.post(
+    `${host}/auth/${provider}`,
+    { authenticity_token: authenticityToken },
+    { redirects: 0 }
+  );
+  const location = authorizeResponse.headers['Location'];
+
+  const checkRedirect = check(authorizeResponse, {
+    [`${provider}: authorize returns 302`]: res => res.status === 302,
+    [`${provider}: has location header`]: () => !!location,
+  });
+
+  if (!checkRedirect) {
+    console.error(authorizeResponse.status, authorizeResponse.body);
+    return;
+  }
+
+  // Step 3: validate the redirect encodes the env's CSP configuration
+  const url = new URL(location);
+  const params = url.searchParams;
+
+  const checks = {
+    [`${provider}: redirects to https`]: () => url.protocol === 'https:',
+    [`${provider}: redirects to authorize endpoint`]: () => url.pathname === expected.authorizePath,
+    [`${provider}: response_type is code`]: () => params.get('response_type') === 'code',
+    [`${provider}: client_id present`]: () => !!params.get('client_id'),
+    [`${provider}: state present`]: () => !!params.get('state'),
+    [`${provider}: redirect_uri is portal callback`]: () =>
+      (params.get('redirect_uri') || '').endsWith(`/auth/${provider}/callback`),
+  };
+
+  if (expected.scope) {
+    checks[`${provider}: scope matches`] = () => params.get('scope') === expected.scope;
+  }
+
+  if (expected.acrValues) {
+    checks[`${provider}: acr_values requires facial match`] = () =>
+      params.get('acr_values') === expected.acrValues;
+  }
+
+  if (!check(authorizeResponse, checks)) {
+    console.error(location);
+    return;
+  }
+
+  // Step 4 (from call_idme_auth_url.py): a misconfigured client_id/redirect_uri/scope
+  // makes the CSP bounce straight back to the callback with an error param instead
+  // of serving its login page. Follow the redirect once and assert that didn't happen.
+  if (__ENV.ENVIRONMENT !== 'local') {
+    const cspResponse = http.get(location, { redirects: 0 });
+    const cspLocation = cspResponse.headers['Location'] || '';
+    check(cspResponse, {
+      [`${provider}: CSP accepts authorize request`]: res => res.status < 400,
+      [`${provider}: CSP did not reject client config`]: () =>
+        !(cspLocation.includes(`/auth/${provider}/callback`) && cspLocation.includes('error=')),
+    });
+  }
+}
+
+function portalHost() {
+  if (__ENV.ENVIRONMENT === 'local') {
+    return 'http://host.docker.internal:3100';
+  }
+
+  if (__ENV.ENVIRONMENT === 'prod') {
+    return 'https://portal.dpc.cms.gov';
+  }
+  
+  return `https://portal.${__ENV.ENVIRONMENT}.dpc.cmscloud.local`;
+}
