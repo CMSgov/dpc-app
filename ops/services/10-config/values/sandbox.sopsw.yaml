@@ -53,6 +53,7 @@
 /dpc/sandbox/oneecosystem/privatelink_service_name: ENC[AES256_GCM,data:F/n/OumZ+eD6bd/4JeRMev0VbtkJbRTvoGOc/i/PLd6B5GJNWmmzkSWFEphEm/zNVpGBmWdbmA==,iv:lV2Zor0K8NkPjOM/tCKo8HjB7Xu+TnySQJeR1FA0B1E=,tag:ybIanaStzyPsfkSh0LvU4g==,type:str]
 /dpc/sandbox/oneecosystem/client_id: ENC[AES256_GCM,data:5AhBLeQ5c+aH9eNmKX+Z3CsGlVua+6Lzk0CdxKn4sNdp/Y8R,iv:bhxbSy9ZbQOFT4Bzovru9CYdrsdGEE97swk5/fE88rA=,tag:ls42ZNlouaZvurrl9s5aog==,type:str]
 /dpc/sandbox/oneecosystem/client_secret: ENC[AES256_GCM,data:u+VGmBTls/s6EbViJRLNO1F8AZtiab+/GqaWa8a3REOOLiZMTYvtyLkcD91LA94wv84RH2xMv7gb4nKyDTL+vTtbzPu2S+UmsSTKXUwIGLM=,iv:SEoJsUqoqzA4abD9RW/IKb16ztUfnzy9elP37d7FIdI=,tag:+W96xCdlszGSd2ywiKFbrw==,type:str]
+/dpc/sandbox/oneecosystem/shared_export_filesystem_arn: ENC[AES256_GCM,data:PEv7a28zOuYN5/G9dLnlpO2+yNTTjmiiH0L3HUUiWXl4FFj4/rV3zz24yr/qSyHc983uELQt3rpveGuFVwN24vMr3+50/3w=,iv:QyVqfL1lc/tchPEtHeedzRBgUducXb1iiHIxnH+5mKc=,tag:+///ZrV7AVGG4vZb1R/kEg==,type:str]
 sops:
   kms:
     - arn: arn:aws:kms:us-east-1:${ACCOUNT_ID}:alias/dpc-sandbox

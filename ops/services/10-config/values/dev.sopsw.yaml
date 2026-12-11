@@ -90,6 +90,7 @@
 /dpc/dev/oneecosystem/client_id: ENC[AES256_GCM,data:tUXhRZA1cUwrs/ggaLa/bm0Hp0v+u+xPbrYfr61b3si4L4D/,iv:1bEa22moSebxuolu79t7IJYmP+47zaJGUGHbD/5thIE=,tag:6Lo5pZz4WqhXJmO0frE5wQ==,type:str]
 /dpc/dev/oneecosystem/client_secret: ENC[AES256_GCM,data:r8bmFMkBfRjormcJQEm4TZbTaiYuKbngxVzRVXyyjiOjzArjnTaIrFBLslH1CmTMEnb65lXO48ISzAWUxH7LDM0oYe0ODxpVjUj/Ij22Oow=,iv:5suigdCciOOjZ0Hc04k90H32t9zjJLg/GaU11K7Ku1c=,tag:6D5s6BkvYbLZjEhVqOvtAw==,type:str]
 /dpc/dev/oneecosystem/privatelink_service_name: ENC[AES256_GCM,data:ABz1GlFs0XFGb3usukssHzqmUD/bKeuw0Ttugao0Pfw1qypFhqc/L76bbcChLLKHMRtQkpJ3qw==,iv:D+0wEZemBGtBSf5EdNi6Cd5LkanI2mUVQ9jBDlbPJg8=,tag:bygeUs5jrZ+3+9nffMO7eg==,type:str]
+/dpc/dev/oneecosystem/shared_export_filesystem_arn: ENC[AES256_GCM,data:PKfp8sGCivUfQuNtplBHGqqOePmB2q+q8kDSs+4Z8JgOUzaPJYvJ31UQD3pLzj992eOm+7s6c+wtdC7/gEl0VpFzpWIrF0Y=,iv:6P3OYg9EtRgIx08lfl1N2hEvXGJCMi/SZdB/KLk8bBU=,tag:gWzPiqPrEIf3tzUnUXPWog==,type:str]
 sops:
   kms:
     - arn: arn:aws:kms:us-east-1:${ACCOUNT_ID}:alias/dpc-dev
