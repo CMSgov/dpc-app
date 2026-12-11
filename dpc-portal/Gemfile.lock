@@ -638,6 +638,7 @@ DEPENDENCIES
   httplog
   jbuilder (~> 2.7)
   json-jwt (>= 1.16.7)
+  jwt (>= 3.2.0)
   kaminari
   lograge
   lookbook (>= 2.3.3)

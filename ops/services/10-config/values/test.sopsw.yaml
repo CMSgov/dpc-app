@@ -90,6 +90,7 @@
 /dpc/test/web-portal/idp_id_me_client_id: ENC[AES256_GCM,data:oqt+OaJZ1pyNTRyDDnm4rNDfv5xcIdZaRQE2SbQXoco=,iv:7J1CGCn4A+6+DIVjg0cITopBb4pKhbA1iX8LmYGZtQI=,tag:egIbeA3EoEIPohS5vbHC+Q==,type:str]
 /dpc/test/web-portal/idp_id_me_client_secret: ENC[AES256_GCM,data:bbYHRkR0DLaQ2pxcKm6I3LRRxUc6xUzAJr5w9DWIFUs=,iv:4dlJxVyEtbXYK3ezWSPWw2Znfti2JnJEXyiJw3Mg+X4=,tag:ztmmLU/2SWzSfcwvAeFO7A==,type:str]
 /dpc/test/web-portal/clear_idp_host: ENC[AES256_GCM,data:k8FzU0rHcpNL8Bx/CvOtbui6xT8=,iv:SeXRJAJjtcGC4xwOyEanyp5AR1TJ2V3fsz5IwddTP20=,tag:b+dkRVkALlJqa9CtrnHyKA==,type:str]
+/dpc/test/web-portal/clear_idp_issuer_host: ENC[AES256_GCM,data:WEwN4x0C8VAXLmrYA6cL9+GlcZB+8xXFBmK5Cg==,iv:MB7eHugYi40edCfc2M/UZPZX+A5W9WcaHQRY9WC/7HQ=,tag:egRFmlRMtI2oxeqQYIM+XQ==,type:str]
 /dpc/test/web-portal/clear_idp_client_id: ENC[AES256_GCM,data:yGflYjjltko8Ou2gh4qkinIH7nKW5nHWWNTW4ZC4KSsyqamS,iv:VNESgnIj9WkEuC8tewHBWDkd2WDaI/YVhs0+tV59it4=,tag:BYaOlLCMBSkmamrukxOzRg==,type:str]
 /dpc/test/web-portal/clear_idp_client_secret: ENC[AES256_GCM,data:Lv3mhesap3M0aidUdLbL7uiKFFRhTOlIb6I=,iv:W996vGrGLDyAS0LmNQ+gfpGn5ZBuFg1adnKHelQWsBo=,tag:h4nOcmkKkke1GSv6yq01VQ==,type:str]
 /dpc/test/web-portal/clear_idp_api_key: ENC[AES256_GCM,data:VEKHB95e4baKr0V70+JE6Wb05LwISYRBUy4cdZX+/e7clwjfr+qEfHs=,iv:NEkw4jT4avV2QkH66NND8hIuLavru1f5RCdfDtmMMPU=,tag:4tby8Dp4BsU3AbiFOhIWsg==,type:str]
@@ -102,12 +103,12 @@
 sops:
   kms:
     - arn: arn:aws:kms:us-east-1:${ACCOUNT_ID}:alias/dpc-test
+      aws_profile: ""
       created_at: "2026-02-24T18:59:47Z"
       enc: AQICAHiJ2VyTbM1GPYeYg+Jay2PKSqq6JpKQUO26MBqqLRSMVAHsX4paaK2bUtdMeYemxYDIAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMIGntrkmmdep25NznAgEQgDtzFNQT5r3BD8nW1ICdPONcxQq7d70tpsqDRquwdVJs/keEC24Y0yMT5Ujld1XP2VTvr8oWytBm1aWpYA==
-      aws_profile: ""
     - arn: arn:aws:kms:us-west-2:${ACCOUNT_ID}:alias/dpc-test
+      aws_profile: ""
       created_at: "2026-02-24T19:41:20Z"
       enc: AQICAHhriHaL3+UbLIsghpKG7Pc/xN0D974NR5TsBs0e/9ll3gF02jzXvLoZuMCB3/1VawydAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMmxACfMSisdr35tltAgEQgDtN6Cr28hw20AqHxklOhVBCb5ViVSzsf6eh8l50q4t0px1IZS2Yq2J/GnDUhK6NTknpyBJmRRj9N3mXfw==
-      aws_profile: ""
   unencrypted_regex: /nonsensitive/
   version: 3.13.3
