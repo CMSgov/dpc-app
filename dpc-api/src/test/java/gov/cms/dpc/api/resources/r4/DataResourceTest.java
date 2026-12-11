@@ -1,7 +1,6 @@
 package gov.cms.dpc.api.resources.r4;
 
 import com.codahale.metrics.MetricRegistry;
-import gov.cms.dpc.aggregation.util.AggregationUtils;
 import gov.cms.dpc.api.r4.APITestHelpers;
 import gov.cms.dpc.api.r4.AbstractSecureApplicationTest;
 import gov.cms.dpc.common.hibernate.queue.DPCQueueManagedSessionFactory;
@@ -9,7 +8,6 @@ import gov.cms.dpc.common.utils.GzipUtil;
 import gov.cms.dpc.fhir.DPCResourceType;
 import gov.cms.dpc.queue.DistributedBatchQueue;
 import gov.cms.dpc.queue.models.JobQueueBatch;
-import gov.cms.dpc.queue.models.JobQueueBatchFile;
 import gov.cms.dpc.testing.APIAuthHelpers;
 import org.apache.hc.client5.http.classic.methods.HttpGet;
 import org.apache.hc.client5.http.classic.methods.HttpHead;
@@ -38,7 +36,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class DataResourceTest extends AbstractSecureApplicationTest {
 
 	private static DistributedBatchQueue queue;
-	private final String exportPath = getExportPath();
+	private final String exportPath = getOneEcosystemExportPath();
 
 	@BeforeAll
 	static void configDb() {
@@ -50,18 +48,16 @@ class DataResourceTest extends AbstractSecureApplicationTest {
 
 	static Stream<Arguments> downloadArgs() {
 		return Stream.of(
-			Arguments.of(false, Collections.EMPTY_MAP), // gzip in .ndjson, uncompressed download
-			Arguments.of(false, Map.of(HttpHeaders.ACCEPT_ENCODING, GzipUtil.GZIP)), // gzip in .ndjson, compressed download
-			Arguments.of(true, Collections.EMPTY_MAP), // legacy .ndjson.gz, uncompressed download
-			Arguments.of(true, Map.of(HttpHeaders.ACCEPT_ENCODING, GzipUtil.GZIP)) // legacy .ndjson.gz, compressed download
+			Arguments.of(Collections.EMPTY_MAP),
+			Arguments.of(Map.of(HttpHeaders.ACCEPT_ENCODING, GzipUtil.GZIP))
 		);
 	}
 
 	@ParameterizedTest
 	@MethodSource("downloadArgs")
-	void canDownloadFiles(boolean legacyExtension, Map<String, String> requestHeaders) throws IOException, ProtocolException {
+	void canDownloadFiles(Map<String, String> requestHeaders) throws IOException, ProtocolException {
 		String testData = "test data".repeat(50);
-		String fileName = createTestExport(testData, legacyExtension);
+		String fileName = createTestExport(testData);
 
 		String token = getAccessToken();
 		waitForFileReady(fileName, token);
@@ -104,10 +100,10 @@ class DataResourceTest extends AbstractSecureApplicationTest {
 
 	@ParameterizedTest
 	@MethodSource("downloadArgs")
-	void canDownloadFileRanges(boolean legacyExtension, Map<String, String> requestHeadersIn) throws IOException, ProtocolException {
+	void canDownloadFileRanges(Map<String, String> requestHeadersIn) throws IOException, ProtocolException {
 		String testData = "uncompressed_data";
 		String fullContent = "12345_" + testData + "_54321";
-		String fileName = createTestExport(fullContent, legacyExtension);
+		String fileName = createTestExport(fullContent);
 
 		String token = getAccessToken();
 		waitForFileReady(fileName, token);
@@ -164,9 +160,8 @@ class DataResourceTest extends AbstractSecureApplicationTest {
 	}
 
 	// Creates a fake export file we can use the DataResource to download
-	private String createTestExport(String content, boolean legacyExtension) throws IOException {
+	private String createTestExport(String content) throws IOException {
 		DPCResourceType resourceType = DPCResourceType.Patient;
-		int sequence = 0;
 		UUID jobID = UUID.randomUUID();
 
 		// Create batch
@@ -182,33 +177,15 @@ class DataResourceTest extends AbstractSecureApplicationTest {
 			.requestingIP("reqIp")
 			.requestUrl("reqUrl")
 			.isBulk(true)
+			.exportVersion(JobQueueBatch.V3)
 			.build();
-		JobQueueBatchFile batchFile = submittedJobQueueBatch.addJobQueueFile(DPCResourceType.Patient, sequence, 100);
 
-		// Create the file in the file system and get its metadata
-		String fileName = batchFile.getFileName() + ".ndjson";
-
-		Path path = Paths.get(exportPath + "/" + fileName + (legacyExtension ? ".gz" : ""));
-		byte[] fileData = GzipUtil.compress(content);
-
-		try {
-			Files.write(path, fileData);
-			batchFile.setFileLength(fileData.length);
-			batchFile.setChecksum(AggregationUtils.generateChecksum(path.toFile()));
-		} catch (IOException e) {
-			fail("Could not create test file: " + path);
-		}
-
-		// Persist the complete file metadata before marking the batch complete
+		String fileName = jobID + "-Patient.ndjson";
+		Path jobDirectory = Files.createDirectories(Paths.get(exportPath, jobID.toString()));
+		Files.write(jobDirectory.resolve(fileName), GzipUtil.compress(content));
 		queue.submitJobBatches(List.of(submittedJobQueueBatch));
-		List<JobQueueBatch> batches = queue.getJobBatches(jobID);
-		JobQueueBatch batch = batches.get(0);
 
-		UUID aggregatorID = UUID.randomUUID();
-		batch.setRunningStatus(aggregatorID);
-		queue.completeBatch(batch, aggregatorID);
-
-		return fileName;
+		return jobID + "/" + fileName;
 	}
 
 	// We're having intermittent test failures because the file isn't ready when we attempt to download it.  This

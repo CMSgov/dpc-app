@@ -33,6 +33,9 @@ public class DPCAPIConfiguration extends Configuration implements IDPCQueueDatab
 
     @NotEmpty
     private String exportPath;
+    @NotEmpty
+    private String oneEcosystemExportPath;
+
     @Valid
     @NotNull
     @JsonProperty
@@ -148,6 +151,10 @@ public class DPCAPIConfiguration extends Configuration implements IDPCQueueDatab
 
     public void setExportPath(String exportPath) {
         this.exportPath = exportPath;
+    }
+
+    public String getOneEcosystemExportPath() {
+        return oneEcosystemExportPath;
     }
 
     public String getKeyPairLocation() {

@@ -51,7 +51,7 @@ class DataServiceTest {
     @BeforeEach
     void before() {
         MockitoAnnotations.openMocks(this);
-		FileManager fileManager = new FileManager(exportPath, queue);
+		FileManager fileManager = new FileManager(exportPath, exportPath + "/oneecosystem-data", queue);
         dataService = new DataService(queue, fhirContext, exportPath, 1, fileManager);
     }
 

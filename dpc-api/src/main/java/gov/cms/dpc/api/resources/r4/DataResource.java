@@ -8,16 +8,12 @@ import gov.cms.dpc.api.auth.r4.OrganizationPrincipal;
 import gov.cms.dpc.api.auth.annotations.Authorizer;
 import gov.cms.dpc.api.core.CompressibleStreamingOutput;
 import gov.cms.dpc.api.models.RangeHeader;
-import gov.cms.dpc.api.resources.v1.JobResource;
 import gov.cms.dpc.attribution.client.AttributionClient;
 import gov.cms.dpc.common.annotations.NoHtml;
 import gov.cms.dpc.common.utils.GzipUtil;
 import gov.cms.dpc.fhir.DPCIdentifierSystem;
 import gov.cms.dpc.fhir.r4.FHIRExtractors;
 import gov.cms.dpc.queue.FileManager;
-import gov.cms.dpc.queue.IJobQueue;
-import gov.cms.dpc.queue.JobStatus;
-import gov.cms.dpc.queue.models.JobQueueBatch;
 import io.dropwizard.auth.Auth;
 import io.swagger.annotations.*;
 import jakarta.inject.Inject;
@@ -37,16 +33,15 @@ import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
-import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 import static gov.cms.dpc.fhir.dropwizard.filters.StreamingContentSizeFilter.X_CONTENT_LENGTH;
 
@@ -65,21 +60,19 @@ public class DataResource {
 
     private final FileManager manager;
     private final AttributionClient client;
-    private final IJobQueue queue;
 
     // We only want to calculate uncompressed file sizes once
     private final Cache<String, Long> uncompressedFileSizes;
 
     @Inject
-    public DataResource(FileManager manager, AttributionClient client, IJobQueue queue,
+    public DataResource(FileManager manager, AttributionClient client,
                         @Named("dataFileSizeCache") Cache<String, Long> uncompressedFileSizes) {
         this.manager = manager;
         this.client = client;
-        this.queue = queue;
         this.uncompressedFileSizes = uncompressedFileSizes;
     }
 
-    @Path("/{fileID}.ndjson")
+    @Path("/{jobID}/{fileID}.ndjson")
     @HEAD
     @Timed
     @ExceptionMetered
@@ -89,19 +82,22 @@ public class DataResource {
             @ApiResponse(code = HttpStatus.OK_200, message = "File of newline-delimited JSON FHIR objects", responseHeaders = {
                     @ResponseHeader(name = HttpHeaders.ETAG, description = "SHA256 checksum of file"),
                     @ResponseHeader(name = HttpHeaders.CONTENT_LENGTH, description = "size of uncompressed file (in bytes)"),
-                    @ResponseHeader(name = HttpHeaders.LAST_MODIFIED, description = "creation timestamp of file (in milliseconds since Unix epoch)"),
+                    @ResponseHeader(name = HttpHeaders.LAST_MODIFIED, description = "last modification timestamp of file (in milliseconds since Unix epoch)"),
                     @ResponseHeader(name = HttpHeaders.ACCEPT_RANGES, description = "Accepted HTTP range request (bytes only)")
             }),
             @ApiResponse(code = HttpStatus.NOT_MODIFIED_304, message = "No newer files available"),
             @ApiResponse(code = HttpStatus.UNAUTHORIZED_401, message = "Not authorized to download file"),
-            @ApiResponse(code = HttpStatus.GONE_410, message = "File has expired"),
+            @ApiResponse(code = HttpStatus.GONE_410, message = "File has been purged"),
             @ApiResponse(code = HttpStatus.INTERNAL_SERVER_ERROR_500, message = "An error occurred", response = OperationOutcome.class)
     })
     public Response exportFileHead(@ApiParam(hidden = true) @Auth OrganizationPrincipal organizationPrincipal,
             @HeaderParam(HttpHeaders.IF_NONE_MATCH) @ApiParam(value = "Download file only if provided SHA256 checksum doesn't match") Optional<String> fileChecksum,
-            @HeaderParam(HttpHeaders.IF_MODIFIED_SINCE) @ApiParam(value = "Download file only if provided timestamp (milliseconds since Unix Epoch) is older than file creation timestamp", example = "1575394136") Optional<String> modifiedHeader,
-            @PathParam("fileID") @ApiParam(required = true, value = "NDJSON file name", example = "728b270d-d7de-4143-82fe-d3ccd92cebe4-1-coverage.ndjson") @NoHtml String fileID) {
-        final FileManager.FilePointer filePointer = this.manager.getV3File(organizationPrincipal.getID(), fileID);
+            @HeaderParam(HttpHeaders.IF_MODIFIED_SINCE) @ApiParam(value = "Download file only if provided timestamp (milliseconds since Unix Epoch) is older than file modification timestamp", example = "1575394136") Optional<String> modifiedHeader,
+            @PathParam("jobID") @ApiParam(required = true, value = "Export job ID") @NoHtml String jobID,
+            @PathParam("fileID") @ApiParam(required = true, value = "NDJSON file name without extension", example = "728b270d-d7de-4143-82fe-d3ccd92cebe4-1-coverage") @NoHtml String fileID) {
+        final UUID orgUUID = organizationPrincipal.getID();
+        final FileManager.FilePointer filePointer = this.manager.getV3File(orgUUID, jobID, fileID);
+        ensureFileExists(filePointer);
 
         if (returnCachedValue(filePointer, fileChecksum, modifiedHeader)) {
             return Response.status(Response.Status.NOT_MODIFIED).build();
@@ -115,7 +111,7 @@ public class DataResource {
                 .build();
     }
 
-    @Path("/{fileID}.ndjson")
+    @Path("/{jobID}/{fileID}.ndjson")
     @GET
     @Timed
     @ExceptionMetered
@@ -130,7 +126,7 @@ public class DataResource {
             @ApiResponse(code = HttpStatus.OK_200, message = "File of newline-delimited JSON FHIR objects", responseHeaders = {
                     @ResponseHeader(name = HttpHeaders.ETAG, description = "SHA256 checksum of file"),
                     @ResponseHeader(name = HttpHeaders.CONTENT_LENGTH, description = "size of file (in bytes)"),
-                    @ResponseHeader(name = HttpHeaders.LAST_MODIFIED, description = "creation timestamp of file (in milliseconds since Unix epoch)")
+                    @ResponseHeader(name = HttpHeaders.LAST_MODIFIED, description = "last modification timestamp of file (in milliseconds since Unix epoch)")
             }),
             @ApiResponse(code = HttpStatus.PARTIAL_CONTENT_206, message = "Returning a partial byte range of file", responseHeaders = {
                     @ResponseHeader(name = HttpHeaders.ACCEPT_RANGES, description = "Accepted HTTP range request (bytes only)"),
@@ -138,18 +134,21 @@ public class DataResource {
             }),
             @ApiResponse(code = HttpStatus.NOT_MODIFIED_304, message = "No newer files available"),
             @ApiResponse(code = HttpStatus.UNAUTHORIZED_401, message = "Not authorized to download file"),
+            @ApiResponse(code = HttpStatus.GONE_410, message = "File has been purged"),
             @ApiResponse(code = HttpStatus.RANGE_NOT_SATISFIABLE_416, message = "Range request is invalid"),
             @ApiResponse(code = HttpStatus.INTERNAL_SERVER_ERROR_500, message = "An error occurred", response = OperationOutcome.class)
     })
     public Response downloadExportFile(@ApiParam(hidden = true) @Auth OrganizationPrincipal organizationPrincipal,
             @HeaderParam(HttpHeaders.RANGE) @ApiParam(value = "HTTP Range request for partial file download", example = "bytes=0-1234") RangeHeader rangeHeader,
             @HeaderParam(HttpHeaders.IF_NONE_MATCH) @ApiParam(value = "Download file only if provided SHA256 checksum doesn't match") Optional<String> fileChecksum,
-            @HeaderParam(HttpHeaders.IF_MODIFIED_SINCE) @ApiParam(value = "Download file only if provided timestamp (milliseconds since Unix Epoch) is older than file creation timestamp", example = "1575394136") Optional<String> modifiedHeader,
+            @HeaderParam(HttpHeaders.IF_MODIFIED_SINCE) @ApiParam(value = "Download file only if provided timestamp (milliseconds since Unix Epoch) is older than file modification timestamp", example = "1575394136") Optional<String> modifiedHeader,
             @HeaderParam(HttpHeaders.ACCEPT_ENCODING) @ApiParam(value = "Accept-Encoding header", example = "gzip") Optional<String> acceptEncoding,
-            @PathParam("fileID") @ApiParam(required = true, value = "NDJSON file name", example = "728b270d-d7de-4143-82fe-d3ccd92cebe4-1-coverage.ndjson") @NoHtml String fileID) {
+            @PathParam("jobID") @ApiParam(required = true, value = "Export job ID") @NoHtml String jobID,
+            @PathParam("fileID") @ApiParam(required = true, value = "NDJSON file name without extension", example = "728b270d-d7de-4143-82fe-d3ccd92cebe4-1-coverage") @NoHtml String fileID) {
 
         final UUID orgUUID = organizationPrincipal.getID();
-        final FileManager.FilePointer filePointer = this.manager.getV3File(orgUUID, fileID);
+        final FileManager.FilePointer filePointer = this.manager.getV3File(orgUUID, jobID, fileID);
+        ensureFileExists(filePointer);
         String orgNPI;
         try {
             orgNPI = FHIRExtractors.findMatchingIdentifier(
@@ -159,18 +158,6 @@ public class DataResource {
         } catch (BaseServerResponseException | IllegalArgumentException e) {
             logger.warn("Unable to resolve NPI for organization {}", orgUUID, e);
             orgNPI = null;
-        }
-
-        // If job is expired, the files should no longer be accessible
-        List<JobQueueBatch> batches = queue.getJobBatches(filePointer.getJobID());
-        Set<JobStatus> jobStatusSet = batches.stream().map(JobQueueBatch::getStatus).collect(Collectors.toSet());
-        if (jobStatusSet.size() == 1 && jobStatusSet.contains(JobStatus.COMPLETED)) {
-            OffsetDateTime lastCompleteTime = JobResource.getLatestBatchCompleteTime(batches);
-
-            if (lastCompleteTime
-                    .isBefore(OffsetDateTime.now(ZoneOffset.UTC).minusHours(JobResource.JOB_EXPIRATION_HOURS))) {
-                return Response.status(Response.Status.GONE).build();
-            }
         }
 
         // If we're provided a file checksum, verify it matches, if so, return a 304
@@ -208,8 +195,7 @@ public class DataResource {
         try {
             fileInputStream = new FileInputStream(filePointer.getFile());
         } catch (IOException e) {
-            throw new WebApplicationException(String.format("Unable to open file `%s`.`.", fileID), e,
-                    Response.Status.INTERNAL_SERVER_ERROR);
+            throw fileReadFailure(fileID, filePointer, e);
         }
 
         StreamingOutput streamingOutput = new CompressibleStreamingOutput(fileInputStream, filePointer.isCompressed(), compressResponse);
@@ -274,8 +260,7 @@ public class DataResource {
                 .header(X_CONTENT_LENGTH, len)
                 .build();
         } catch (IOException e) {
-            throw new WebApplicationException(String.format("Unable to open file `%s`.`.", fileID), e,
-                    Response.Status.INTERNAL_SERVER_ERROR);
+            throw fileReadFailure(fileID, filePointer, e);
         }
     }
 
@@ -295,8 +280,20 @@ public class DataResource {
                 return fileSize;
             }
         } catch (IOException e) {
-            throw new WebApplicationException(String.format("Unable to open file `%s`.", fileID), e,
-                    Response.Status.INTERNAL_SERVER_ERROR);
+            throw fileReadFailure(fileID, filePointer, e);
+        }
+    }
+
+    // Try to distinguish between whether the file isn't there, or whether it's there and we just can't read it
+    private WebApplicationException fileReadFailure(String fileID, FileManager.FilePointer filePointer, IOException cause) {
+        final Response.Status status = Files.notExists(filePointer.getFile().toPath(), LinkOption.NOFOLLOW_LINKS)
+                ? Response.Status.GONE : Response.Status.INTERNAL_SERVER_ERROR;
+        return new WebApplicationException(String.format("Unable to open file `%s`.", fileID), cause, status);
+    }
+
+    private void ensureFileExists(FileManager.FilePointer filePointer) {
+        if (Files.notExists(filePointer.getFile().toPath(), LinkOption.NOFOLLOW_LINKS)) {
+            throw new WebApplicationException("Export file has been purged", Response.Status.GONE);
         }
     }
 
