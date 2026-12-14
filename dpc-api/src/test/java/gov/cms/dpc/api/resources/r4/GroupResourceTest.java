@@ -26,6 +26,7 @@ import gov.cms.dpc.testing.BufferedLoggerHandler;
 import gov.cms.dpc.testing.factories.r4.FHIRGroupBuilder;
 import gov.cms.dpc.testing.utils.MBIUtil;
 import jakarta.ws.rs.HttpMethod;
+import org.apache.commons.io.IOUtils;
 import org.apache.hc.core5.http.HttpHeaders;
 import org.apache.hc.core5.http.ParseException;
 import org.eclipse.jetty.http.HttpStatus;
@@ -41,8 +42,8 @@ import java.net.HttpURLConnection;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
@@ -648,11 +649,12 @@ public class GroupResourceTest extends AbstractSecureApplicationTest {
             final int responseCode = conn.getResponseCode();
             assertEquals(HttpStatus.BAD_GATEWAY_502, responseCode, "Expected export kick-off to fail when the backend rejects the request");
 
-            final String body = Arrays.toString(conn.getErrorStream().readAllBytes());
+            final String body = IOUtils.toString(conn.getErrorStream(), StandardCharsets.UTF_8);
             final OperationOutcome outcome = (OperationOutcome) ctx.newJsonParser().parseResource(body);
             assertAll(() -> assertEquals(1, outcome.getIssue().size()),
-                    () -> assertEquals(OperationOutcome.IssueSeverity.ERROR, outcome.getIssueFirstRep().getSeverity()),
-                    () -> assertTrue(outcome.getIssueFirstRep().getDiagnostics().contains("The export service rejected the export request")));
+                    () -> assertEquals(OperationOutcome.IssueSeverity.FATAL, outcome.getIssueFirstRep().getSeverity()),
+                    () -> assertEquals("The export service rejected the export request: 500",
+                            outcome.getIssueFirstRep().getDetails().getText()));
 
             final String expectedPattern = "dpcMetric=exportRequestFailed,orgId=" + Pattern.quote(orgContext.getOrgId())
                     + ",orgNpi=" + Pattern.quote(orgContext.getNpi())
@@ -660,7 +662,7 @@ public class GroupResourceTest extends AbstractSecureApplicationTest {
 
             assertTrue(listAppender.list.stream()
                             .anyMatch(event -> event.getFormattedMessage().matches(expectedPattern)),
-                    "Expected an exportRequestFailed error log on a failed export kick-off, matching org and status exactly");
+                    "Expected an oneEcosystemClientError error log when the backend cannot be reached");
 
             conn.disconnect();
         } finally {
@@ -696,13 +698,14 @@ public class GroupResourceTest extends AbstractSecureApplicationTest {
             final int responseCode = conn.getResponseCode();
             assertEquals(HttpStatus.BAD_GATEWAY_502, responseCode, "Expected export kick-off to fail when the backend is unreachable");
 
-            final String body = new String(conn.getErrorStream().readAllBytes());
+            final String body = IOUtils.toString(conn.getErrorStream(), StandardCharsets.UTF_8);
             final OperationOutcome outcome = (OperationOutcome) ctx.newJsonParser().parseResource(body);
             assertAll(() -> assertEquals(1, outcome.getIssue().size()),
-                    () -> assertEquals(OperationOutcome.IssueSeverity.ERROR, outcome.getIssueFirstRep().getSeverity()),
-                    () -> assertTrue(outcome.getIssueFirstRep().getDiagnostics().contains("Unable to reach the export service to start the export job")));
+                    () -> assertEquals(OperationOutcome.IssueSeverity.FATAL, outcome.getIssueFirstRep().getSeverity()),
+                    () -> assertTrue(outcome.getIssueFirstRep().getDetails().getText()
+                            .startsWith("Unable to reach the export service")));
 
-            final String expectedPattern = "dpcMetric=oneEcosystemUnreachable,orgId=" + Pattern.quote(orgContext.getOrgId())
+            final String expectedPattern = "dpcMetric=oneEcosystemClientError,orgId=" + Pattern.quote(orgContext.getOrgId())
                     + ",orgNpi=" + Pattern.quote(orgContext.getNpi())
                     + ",requestTime=.+,reason=.+";
 

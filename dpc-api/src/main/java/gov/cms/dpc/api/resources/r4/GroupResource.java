@@ -284,19 +284,13 @@ public class GroupResource {
         } catch (UncheckedIOException | IllegalStateException e) {
             logger.error("dpcMetric=oneEcosystemClientError,orgId={},orgNpi={},requestTime={},reason={}",
                     orgID, orgNPI, requestTime, e.getMessage());
-            throw new WebApplicationException(Response.status(HttpStatus.SC_BAD_GATEWAY)
-                    .type(FHIR_JSON)
-                    .entity(buildOperationOutcome("Unable to reach the export service to start the export job: " + e.getMessage()))
-                    .build());
+            throw new WebApplicationException("Unable to reach the export service: " + e.getMessage(), HttpStatus.SC_BAD_GATEWAY);
         }
 
         if (exportResponse.statusCode() != 202) {
             logger.error("dpcMetric=exportRequestFailed,orgId={},orgNpi={},statusCode={},requestTime={}",
                     orgID, orgNPI, exportResponse.statusCode(), requestTime);
-            throw new WebApplicationException(Response.status(HttpStatus.SC_BAD_GATEWAY)
-                    .type(FHIR_JSON)
-                    .entity(buildOperationOutcome("The export service rejected the export request: backend status code " + exportResponse.statusCode()))
-                    .build());
+            throw new WebApplicationException("The export service rejected the export request: " + exportResponse.statusCode(), HttpStatus.SC_BAD_GATEWAY);
         }
 
         logger.info("dpcMetric=exportRequestSent,orgId={},orgNpi={},statusCode={},requestTime={}",
@@ -347,15 +341,6 @@ public class GroupResource {
                 .map(entry -> (Patient) entry.getResource())
                 .map(FHIRExtractors::getPatientMBI)
                 .toList();
-    }
-
-    private static OperationOutcome buildOperationOutcome(String error) {
-        final OperationOutcome outcome = new OperationOutcome();
-        outcome.addIssue()
-                .setSeverity(OperationOutcome.IssueSeverity.ERROR)
-                .setCode(OperationOutcome.IssueType.PROCESSING)
-                .setDiagnostics(error);
-        return outcome;
     }
 
     private UUID extractJobId(String contentLocation) {

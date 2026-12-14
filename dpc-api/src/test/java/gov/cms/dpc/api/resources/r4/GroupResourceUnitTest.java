@@ -492,20 +492,14 @@ public class GroupResourceUnitTest {
         String since = "2020-05-26T16:43:01.780Z";
         WebApplicationException exception = assertThrows(WebApplicationException.class, () ->
                 resource.export(organizationPrincipal, groupId, RESOURCE_TYPES, FHIRMediaTypes.NDJSON, since, "respond-async", request));
-        assertEquals(HttpStatus.SC_BAD_GATEWAY, exception.getResponse().getStatus(), "Expected a 502 when BCDA does not return 202");
-
-        final OperationOutcome outcome = (OperationOutcome) exception.getResponse().getEntity();
-        assertAll(() -> assertEquals(1, outcome.getIssue().size()),
-                () -> assertEquals(OperationOutcome.IssueSeverity.ERROR, outcome.getIssueFirstRep().getSeverity()),
-                () -> assertEquals(OperationOutcome.IssueType.PROCESSING, outcome.getIssueFirstRep().getCode()),
-                () -> assertTrue(outcome.getIssueFirstRep().getDiagnostics().contains("The export service rejected the export request")),
-                () -> assertTrue(outcome.getIssueFirstRep().getDiagnostics().contains("500")));
+        assertAll(() -> assertEquals(HttpStatus.SC_BAD_GATEWAY, exception.getResponse().getStatus(), "Expected a 502 when BCDA does not return 202"),
+                () -> assertEquals("The export service rejected the export request: backend status code 500", exception.getMessage()));
 
         checkLog(Level.ERROR, "exportRequestFailed", orgId, orgNpi, 500);
     }
 
     @Test
-    void testExportThrowsOperationOutcomeWhenServiceUnreachable() {
+    void testExportThrowsWhenServiceUnreachable() {
         Organization organization = new Organization();
         String orgId = UUID.randomUUID().toString();
         organization.setId(orgId);
@@ -532,19 +526,12 @@ public class GroupResourceUnitTest {
         String since = "2020-05-26T16:43:01.780Z";
         WebApplicationException exception = assertThrows(WebApplicationException.class, () ->
                 resource.export(organizationPrincipal, groupId, RESOURCE_TYPES, FHIRMediaTypes.NDJSON, since, "respond-async", request));
-        assertEquals(HttpStatus.SC_BAD_GATEWAY, exception.getResponse().getStatus(), "Expected a 502 when the export backend is unreachable");
+        assertAll(() -> assertEquals(HttpStatus.SC_BAD_GATEWAY, exception.getResponse().getStatus()),
+                () -> assertTrue(exception.getMessage().startsWith("Unable to reach the export service to start the export job")),
+                () -> assertTrue(exception.getMessage().contains("connection refused")));
 
-        final OperationOutcome outcome = (OperationOutcome) exception.getResponse().getEntity();
-        assertAll(() -> assertEquals(1, outcome.getIssue().size()),
-                () -> assertEquals(OperationOutcome.IssueSeverity.ERROR, outcome.getIssueFirstRep().getSeverity()),
-                () -> assertEquals(OperationOutcome.IssueType.PROCESSING, outcome.getIssueFirstRep().getCode()),
-                () -> assertTrue(outcome.getIssueFirstRep().getDiagnostics().contains("Unable to reach the export service to start the export job")),
-                () -> assertTrue(outcome.getIssueFirstRep().getDiagnostics().contains("connection refused")));
-
-        final ILoggingEvent event = logAppender.list.stream()
-                .filter(e -> e.getFormattedMessage().contains("dpcMetric=oneEcosystemClientError"))
-                .toList()
-                .getLast();
-        assertEquals(Level.ERROR, event.getLevel());
+        final boolean foundLog = logAppender.list.stream()
+                .anyMatch(e -> e.getLevel() == Level.ERROR && e.getFormattedMessage().contains("dpcMetric=oneEcosystemClientError"));
+        assertTrue(foundLog, "Expected an oneEcosystemClientError error log when the export backend is unreachable");
     }
 }

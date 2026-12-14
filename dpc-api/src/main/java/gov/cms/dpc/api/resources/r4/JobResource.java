@@ -41,10 +41,6 @@ public class JobResource {
 
     private static final Logger logger = LoggerFactory.getLogger(JobResource.class);
     private static final String JOB_NOT_FOUND = "Could not find job";
-    private static final String UNREACHABLE_LOG_FORMAT = "dpcMetric=oneEcosystemUnreachable,jobId={},reason={}";
-    private static final String JOB_FAILED_LOG_FORMAT = "dpcMetric=jobStatusFailed,jobId={}";
-    private static final String JOB_NOT_FOUND_LOG_FORMAT = "dpcMetric=jobStatusNotFound,jobId={}";
-    private static final String JOB_UNRECOGNIZED_LOG_FORMAT = "dpcMetric=jobStatusUnrecognized,jobId={},statusCode={}";
 
     private final IJobQueue queue;
     private final OneEcosystemClient client;
@@ -94,7 +90,7 @@ public class JobResource {
         try {
             status = this.client.jobStatus(jobID);
         } catch (UncheckedIOException | IllegalStateException e) {
-            logger.error(UNREACHABLE_LOG_FORMAT, jobUUID, e.getMessage());
+            logger.error("dpcMetric=oneEcosystemUnreachable,jobId={},reason={}", jobUUID, e.getMessage());
             return Response.status(HttpStatus.BAD_GATEWAY_502)
                     .entity(buildOperationOutcome(List.of("Unable to reach the export service to check job status: " + e.getMessage())))
                     .build();
@@ -104,7 +100,7 @@ public class JobResource {
 
         if (status.statusCode() == HttpStatus.INTERNAL_SERVER_ERROR_500) {
             // Job is reported as failed
-            logger.error(JOB_FAILED_LOG_FORMAT, jobUUID);
+            logger.error("dpcMetric=jobStatusFailed,jobId={}", jobUUID);
             builder = builder.status(HttpStatus.INTERNAL_SERVER_ERROR_500)
                     .entity(buildOperationOutcome(List.of("The export service reported that the job failed")));
         } else if (status.statusCode() == HttpStatus.ACCEPTED_202) {
@@ -115,12 +111,12 @@ public class JobResource {
             builder = buildJobStatusCompleted(builder, status.body(), batch.getRequestUrl(), jobUUID);
         } else if (status.statusCode() == HttpStatus.BAD_REQUEST_400) {
             // Backend doesn't recognize the job ID
-            logger.error(JOB_NOT_FOUND_LOG_FORMAT, jobUUID);
+            logger.error("dpcMetric=jobStatusNotFound,jobId={}", jobUUID);
             builder = builder.status(HttpStatus.NOT_FOUND_404)
                     .entity(buildOperationOutcome(List.of("The export service did not recognize the job ID")));
         } else {
             // Unrecognized status
-            logger.error(JOB_UNRECOGNIZED_LOG_FORMAT, jobUUID, status.statusCode());
+            logger.error("dpcMetric=jobStatusUnrecognized,jobId={},statusCode={}", jobUUID, status.statusCode());
             builder = builder.status(HttpStatus.BAD_GATEWAY_502)
                     .entity(buildOperationOutcome(List.of("The export service returned an unrecognized status code: " + status.statusCode())));
         }
@@ -156,7 +152,7 @@ public class JobResource {
         try {
             status = this.client.jobStatus(jobID);
         } catch (UncheckedIOException | IllegalStateException e) {
-            logger.error(UNREACHABLE_LOG_FORMAT, jobUUID, e.getMessage());
+            logger.error("dpcMetric=oneEcosystemUnreachable,jobId={},reason={}", jobUUID, e.getMessage());
             return Response.status(HttpStatus.BAD_GATEWAY_502)
                     .entity(buildOperationOutcome(List.of("Unable to reach the export service to fetch job errors: " + e.getMessage())))
                     .build();
