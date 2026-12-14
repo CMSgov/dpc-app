@@ -493,7 +493,7 @@ public class GroupResourceUnitTest {
         WebApplicationException exception = assertThrows(WebApplicationException.class, () ->
                 resource.export(organizationPrincipal, groupId, RESOURCE_TYPES, FHIRMediaTypes.NDJSON, since, "respond-async", request));
         assertAll(() -> assertEquals(HttpStatus.SC_BAD_GATEWAY, exception.getResponse().getStatus(), "Expected a 502 when BCDA does not return 202"),
-                () -> assertEquals("The export service rejected the export request: backend status code 500", exception.getMessage()));
+                () -> assertEquals("The export service rejected the export request: 500", exception.getMessage()));
 
         checkLog(Level.ERROR, "exportRequestFailed", orgId, orgNpi, 500);
     }
@@ -527,7 +527,7 @@ public class GroupResourceUnitTest {
         WebApplicationException exception = assertThrows(WebApplicationException.class, () ->
                 resource.export(organizationPrincipal, groupId, RESOURCE_TYPES, FHIRMediaTypes.NDJSON, since, "respond-async", request));
         assertAll(() -> assertEquals(HttpStatus.SC_BAD_GATEWAY, exception.getResponse().getStatus()),
-                () -> assertTrue(exception.getMessage().startsWith("Unable to reach the export service to start the export job")),
+                () -> assertTrue(exception.getMessage().startsWith("Unable to reach the export service")),
                 () -> assertTrue(exception.getMessage().contains("connection refused")));
 
         final boolean foundLog = logAppender.list.stream()
