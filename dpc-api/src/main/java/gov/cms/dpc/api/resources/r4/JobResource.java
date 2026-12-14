@@ -7,6 +7,7 @@ import gov.cms.dpc.api.auth.r4.OrganizationPrincipal;
 import gov.cms.dpc.common.annotations.NoHtml;
 import gov.cms.dpc.common.models.JobCompletionModel;
 import gov.cms.dpc.fhir.DPCResourceType;
+import gov.cms.dpc.fhir.FHIRMediaTypes;
 import gov.cms.dpc.fhir.annotations.FHIR;
 import gov.cms.dpc.fhir.stu3.FHIRExtractors;
 import gov.cms.dpc.oneecosystem.client.OneEcosystemClient;
@@ -72,14 +73,14 @@ public class JobResource {
         final List<JobQueueBatch> batches = this.queue.getJobBatches(jobUUID);
 
         if (batches.isEmpty()) {
-            return Response.status(HttpStatus.NOT_FOUND_404).entity(JOB_NOT_FOUND).build();
+            return buildErrorResponse(HttpStatus.NOT_FOUND_404, JOB_NOT_FOUND).build();
         }
 
         // Validate the batch
         final JobQueueBatch batch = batches.getFirst();
         logger.debug("Fetched Batch: {}", batch);
         if (!batch.getOrgID().equals(orgUUID)) {
-            return Response.status(HttpStatus.UNAUTHORIZED_401).entity("Invalid organization for job").build();
+            return buildErrorResponse(HttpStatus.UNAUTHORIZED_401, "Invalid organization for job").build();
         }
         if (!batch.isValid()) {
             throw new JobQueueFailure(jobUUID, batch.getBatchID(), "Fetched an invalid job model");
@@ -91,9 +92,8 @@ public class JobResource {
             status = this.client.jobStatus(jobID);
         } catch (UncheckedIOException | IllegalStateException e) {
             logger.error("dpcMetric=oneEcosystemUnreachable,jobId={},reason={}", jobUUID, e.getMessage());
-            return Response.status(HttpStatus.BAD_GATEWAY_502)
-                    .entity(buildOperationOutcome(List.of("Unable to reach the export service to check job status: " + e.getMessage())))
-                    .build();
+            return buildErrorResponse(HttpStatus.BAD_GATEWAY_502,
+                    buildOperationOutcome(List.of("Unable to reach the export service to check job status: " + e.getMessage()))).build();
         }
 
         Response.ResponseBuilder builder = Response.noContent();
@@ -101,8 +101,8 @@ public class JobResource {
         if (status.statusCode() == HttpStatus.INTERNAL_SERVER_ERROR_500) {
             // Job is reported as failed
             logger.error("dpcMetric=jobStatusFailed,jobId={}", jobUUID);
-            builder = builder.status(HttpStatus.INTERNAL_SERVER_ERROR_500)
-                    .entity(buildOperationOutcome(List.of("The export service reported that the job failed")));
+            builder = buildErrorResponse(HttpStatus.INTERNAL_SERVER_ERROR_500,
+                    buildOperationOutcome(List.of("The export service reported that the job failed")));
         } else if (status.statusCode() == HttpStatus.ACCEPTED_202) {
             // The job is still being processed
             builder = buildJobStatusInProgress(builder);
@@ -112,13 +112,13 @@ public class JobResource {
         } else if (status.statusCode() == HttpStatus.BAD_REQUEST_400) {
             // Backend doesn't recognize the job ID
             logger.error("dpcMetric=jobStatusNotFound,jobId={}", jobUUID);
-            builder = builder.status(HttpStatus.NOT_FOUND_404)
-                    .entity(buildOperationOutcome(List.of("The export service did not recognize the job ID")));
+            builder = buildErrorResponse(HttpStatus.NOT_FOUND_404,
+                    buildOperationOutcome(List.of("The export service did not recognize the job ID")));
         } else {
             // Unrecognized status
             logger.error("dpcMetric=jobStatusUnrecognized,jobId={},statusCode={}", jobUUID, status.statusCode());
-            builder = builder.status(HttpStatus.BAD_GATEWAY_502)
-                    .entity(buildOperationOutcome(List.of("The export service returned an unrecognized status code: " + status.statusCode())));
+            builder = buildErrorResponse(HttpStatus.BAD_GATEWAY_502,
+                    buildOperationOutcome(List.of("The export service returned an unrecognized status code: " + status.statusCode())));
         }
 
         return builder.build();
@@ -169,6 +169,10 @@ public class JobResource {
                 .setCode(OperationOutcome.IssueType.PROCESSING)
                 .setDiagnostics(error));
         return outcome;
+    }
+
+    private Response.ResponseBuilder buildErrorResponse(int status, Object entity) {
+        return Response.status(status).type(FHIRMediaTypes.FHIR_JSON).entity(entity);
     }
 
     private Response.ResponseBuilder buildJobStatusInProgress(Response.ResponseBuilder builder) {
