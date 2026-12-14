@@ -95,9 +95,13 @@ public class DefaultFHIRExceptionHandlerTest {
 
     static class FHIRResourceClass {
         @FHIR
-        public void export() {}
+        public void export() {
+            // test method
+        }
 
         @FHIRAsync
-        public void exportAsync() {}
+        public void exportAsync() {
+            // test method
+        }
     }
 }
