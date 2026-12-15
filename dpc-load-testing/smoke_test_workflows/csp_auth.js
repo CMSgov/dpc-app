@@ -27,6 +27,13 @@ const csps = {
   },
 };
 
+const expectedCallbackHosts = {
+  local: 'http://localhost:3100',
+  dev: 'https://portal.dev.dpc.cmscloud.local',
+  test: 'https://portal.test.dpc.cmscloud.local',
+  prod: 'https://portal.dpc.cms.gov',
+};
+
 export function checkCspAuthWorkflow(data) {
   const provider = Object.keys(csps)[data.idx];
   const expected = csps[provider];
@@ -84,8 +91,8 @@ export function checkCspAuthWorkflow(data) {
     [`${provider}: response_type is code`]: () => params.get('response_type') === 'code',
     [`${provider}: client_id present`]: () => !!params.get('client_id'),
     [`${provider}: state present`]: () => !!params.get('state'),
-    [`${provider}: redirect_uri is portal callback`]: () =>
-      (params.get('redirect_uri') || '').endsWith(`/auth/${provider}/callback`),
+    [`${provider}: redirect_uri is portal callback`]: () => params.get('redirect_uri') ===
+      `${expectedCallbackHosts[__ENV.ENVIRONMENT]}/auth/${provider}/callback`,
   };
 
   if (expected.scope) {
