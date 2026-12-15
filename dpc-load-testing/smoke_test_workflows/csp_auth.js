@@ -109,9 +109,7 @@ export function checkCspAuthWorkflow(data) {
     return;
   }
 
-  // Step 4 (from call_idme_auth_url.py): a misconfigured client_id/redirect_uri/scope
-  // makes the CSP bounce straight back to the callback with an error param instead
-  // of serving its login page. Follow the redirect once and assert that didn't happen.
+  // Follow the redirect once and assert that the CS did not reject the client configuration.
   if (__ENV.ENVIRONMENT !== 'local') {
     const cspResponse = http.get(location, { redirects: 0 });
     const cspLocation = cspResponse.headers['Location'] || '';
