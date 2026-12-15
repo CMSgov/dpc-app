@@ -42,6 +42,7 @@ import org.hl7.fhir.r4.model.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.io.UncheckedIOException;
 import java.net.URI;
 import java.time.Instant;
 import java.time.OffsetDateTime;
@@ -276,11 +277,20 @@ public class GroupResource {
         String exportQuery = this.baseURL + "/Group/" + groupID + "/$export";
         final OneEcosystemExportRequest exportRequest = new OneEcosystemExportRequest(attributedMbis, sinceInstant, resourceNames, exportQuery);
         final String requestTime = SplunkTimestamp.getSplunkTimestamp();
-        final OneEcosystemExportResponse exportResponse = this.oneEcosystemClient.export(exportRequest);
+
+        final OneEcosystemExportResponse exportResponse;
+        try {
+            exportResponse = this.oneEcosystemClient.export(exportRequest);
+        } catch (UncheckedIOException | IllegalStateException e) {
+            logger.error("dpcMetric=oneEcosystemClientError,orgId={},orgNpi={},requestTime={},reason={}",
+                    orgID, orgNPI, requestTime, e.getMessage());
+            throw new WebApplicationException("Unable to reach the export service: " + e.getMessage(), HttpStatus.SC_BAD_GATEWAY);
+        }
+
         if (exportResponse.statusCode() != 202) {
             logger.error("dpcMetric=exportRequestFailed,orgId={},orgNpi={},statusCode={},requestTime={}",
                     orgID, orgNPI, exportResponse.statusCode(), requestTime);
-            throw new WebApplicationException("Unable to start export job", HttpStatus.SC_BAD_GATEWAY);
+            throw new WebApplicationException("The export service rejected the export request: " + exportResponse.statusCode(), HttpStatus.SC_BAD_GATEWAY);
         }
 
         logger.info("dpcMetric=exportRequestSent,orgId={},orgNpi={},statusCode={},requestTime={}",
