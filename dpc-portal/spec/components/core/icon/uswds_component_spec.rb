@@ -36,7 +36,7 @@ RSpec.describe Core::Icon::UswdsComponent, type: :component do
   end
 
   context 'when custom classes specified' do
-    it 'should add extra classes' do
+    it 'should add classes' do
       render_inline(described_class.new('lock', additional_classes: %w[foo bar]))
 
       expect(page).to have_css('.foo')
