@@ -25,6 +25,7 @@ public class MockOneEcosystemClient implements OneEcosystemClient {
     private static final String[] ALL_RESOURCE_TYPES = {"Patient", "Coverage", "ExplanationOfBenefit"};
 
     public static final String TEST_PATIENT_EXPORT_FAILURE = "9S99SS9SS99";
+    public static final String TEST_PATIENT_EXPORT_UNREACHABLE = "8B88BB8BB88";
 
     private final Path exportPath;
     private final Map<String, MockJob> jobs = new HashMap<>();
@@ -46,7 +47,9 @@ public class MockOneEcosystemClient implements OneEcosystemClient {
      */
     @Override
     public synchronized OneEcosystemExportResponse export(OneEcosystemExportRequest request) {
-        if (request.mbis().contains(TEST_PATIENT_EXPORT_FAILURE)) {
+        if (request.mbis().contains(TEST_PATIENT_EXPORT_UNREACHABLE)) {
+            throw new UncheckedIOException(new IOException("Mock OneEcosystem is unreachable"));
+        } else if (request.mbis().contains(TEST_PATIENT_EXPORT_FAILURE)) {
             return new OneEcosystemExportResponse(500, null);
         }
 
