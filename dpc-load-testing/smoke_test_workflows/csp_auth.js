@@ -109,7 +109,7 @@ export function checkCspAuthWorkflow(data) {
     const cspResponse = http.get(location, { redirects: 0 });
     const cspLocation = cspResponse.headers['Location'] || '';
     check(cspResponse, {
-      [`${provider}: CSP accepts authorize request`]: res => res.status < 400,
+      [`${provider}: CSP accepts authorize request`]: res => res && res.status < 400,
       [`${provider}: CSP did not reject client config`]: () =>
         !(cspLocation.includes(`/auth/${provider}/callback`) && cspLocation.includes('error=')),
     });
@@ -124,6 +124,6 @@ function portalHost() {
   if (__ENV.ENVIRONMENT === 'prod') {
     return 'https://portal.dpc.cms.gov';
   }
-  
+
   return `https://portal.${__ENV.ENVIRONMENT}.dpc.cmscloud.local`;
 }
