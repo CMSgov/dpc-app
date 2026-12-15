@@ -43,7 +43,7 @@ public class DefaultFHIRExceptionHandler extends AbstractFHIRExceptionHandler<Th
                 return response;
             }
             // If it's any other type of web application exception, use the status as the response code.
-            statusCode = ((WebApplicationException) exception).getResponse().getStatus();
+            statusCode = webAppException.getResponse().getStatus();
         } else {
             // For any other types of errors, just set a 500 and move along
             statusCode = Response.Status.INTERNAL_SERVER_ERROR.getStatusCode();
