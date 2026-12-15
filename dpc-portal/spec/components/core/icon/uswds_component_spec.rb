@@ -17,7 +17,6 @@ RSpec.describe Core::Icon::UswdsComponent, type: :component do
     it 'should not have icon size class' do
       render_inline(described_class.new('close', size: 1))
 
-
       expect(page).not_to have_css('.usa-icon--size-1')
       expect(page).to have_css('.usa-icon')
       expect(page).to have_css('svg[aria-hidden="true"]')
@@ -39,7 +38,7 @@ RSpec.describe Core::Icon::UswdsComponent, type: :component do
   context 'when custom classes specified' do
     it 'should add extra classes' do
       render_inline(described_class.new('lock', additional_classes: %w[foo bar]))
- 
+
       expect(page).to have_css('.foo')
       expect(page).to have_css('.bar')
       expect(page).to have_css('.usa-icon')
