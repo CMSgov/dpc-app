@@ -17,6 +17,7 @@ import gov.cms.dpc.api.jdbi.IpAddressDAO;
 import gov.cms.dpc.api.jdbi.PublicKeyDAO;
 import gov.cms.dpc.api.jdbi.TokenDAO;
 import gov.cms.dpc.api.resources.v1.*;
+import gov.cms.dpc.api.resources.r4.DataResource;
 import gov.cms.dpc.api.tasks.GenerateKeyPair;
 import gov.cms.dpc.api.tasks.keys.DeletePublicKey;
 import gov.cms.dpc.api.tasks.keys.ListPublicKeys;
@@ -191,8 +192,8 @@ public class DPCAPIModule extends DropwizardAwareModule<DPCAPIConfiguration> {
 
     @Provides
     @Singleton
-    @Named("dataFileSizeCache")
-    public Cache<String, Long> provideDataFileSizeCache() {
+    @Named("dataFileMetadataCache")
+    public Cache<DataResource.FileVersion, DataResource.FileMetadata> provideDataFileMetadataCache() {
         return Caffeine.newBuilder()
                 .maximumSize(configuration().getDataFileSizeCacheMaxEntries())
                 .build();

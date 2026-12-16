@@ -24,6 +24,8 @@ import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.StreamingOutput;
 import org.apache.commons.io.input.BoundedInputStream;
 import org.apache.hc.core5.http.HttpHeaders;
+import org.bouncycastle.jcajce.provider.digest.SHA256;
+import org.bouncycastle.util.encoders.Hex;
 import org.eclipse.jetty.http.HttpStatus;
 import org.hl7.fhir.r4.model.OperationOutcome;
 import org.slf4j.Logger;
@@ -35,6 +37,9 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
+import java.nio.file.attribute.BasicFileAttributes;
+import java.nio.file.attribute.FileTime;
+import java.security.DigestInputStream;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -61,15 +66,14 @@ public class DataResource {
     private final FileManager manager;
     private final AttributionClient client;
 
-    // We only want to calculate uncompressed file sizes once
-    private final Cache<String, Long> uncompressedFileSizes;
+    private final Cache<FileVersion, FileMetadata> fileMetadata;
 
     @Inject
     public DataResource(FileManager manager, AttributionClient client,
-                        @Named("dataFileSizeCache") Cache<String, Long> uncompressedFileSizes) {
+                        @Named("dataFileMetadataCache") Cache<FileVersion, FileMetadata> fileMetadata) {
         this.manager = manager;
         this.client = client;
-        this.uncompressedFileSizes = uncompressedFileSizes;
+        this.fileMetadata = fileMetadata;
     }
 
     @Path("/{jobID}/{fileID}.ndjson")
@@ -96,16 +100,17 @@ public class DataResource {
             @PathParam("jobID") @ApiParam(required = true, value = "Export job ID") @NoHtml String jobID,
             @PathParam("fileID") @ApiParam(required = true, value = "NDJSON file name without extension", example = "728b270d-d7de-4143-82fe-d3ccd92cebe4-1-coverage") @NoHtml String fileID) {
         final UUID orgUUID = organizationPrincipal.getID();
-        final FileManager.FilePointer filePointer = this.manager.getV3File(orgUUID, jobID, fileID);
+        final FileManager.V3FilePointer filePointer = this.manager.getV3File(orgUUID, jobID, fileID);
         ensureFileExists(filePointer);
+        final FileMetadata metadata = getFileMetadata(fileID, filePointer);
 
-        if (returnCachedValue(filePointer, fileChecksum, modifiedHeader)) {
+        if (returnCachedValue(filePointer, metadata, fileChecksum, modifiedHeader)) {
             return Response.status(Response.Status.NOT_MODIFIED).build();
         }
 
         return Response.ok()
-                .header(HttpHeaders.ETAG, filePointer.getChecksum())
-                .header(HttpHeaders.CONTENT_LENGTH, getUncompressedFileSize(fileID, filePointer))
+                .header(HttpHeaders.ETAG, metadata.checksum())
+                .header(HttpHeaders.CONTENT_LENGTH, metadata.uncompressedSize())
                 .header(HttpHeaders.LAST_MODIFIED, filePointer.getCreationTime().toInstant().toEpochMilli())
                 .header(HttpHeaders.ACCEPT_RANGES, ACCEPTED_RANGE_VALUE)
                 .build();
@@ -147,8 +152,9 @@ public class DataResource {
             @PathParam("fileID") @ApiParam(required = true, value = "NDJSON file name without extension", example = "728b270d-d7de-4143-82fe-d3ccd92cebe4-1-coverage") @NoHtml String fileID) {
 
         final UUID orgUUID = organizationPrincipal.getID();
-        final FileManager.FilePointer filePointer = this.manager.getV3File(orgUUID, jobID, fileID);
+        final FileManager.V3FilePointer filePointer = this.manager.getV3File(orgUUID, jobID, fileID);
         ensureFileExists(filePointer);
+        final FileMetadata metadata = getFileMetadata(fileID, filePointer);
         String orgNPI;
         try {
             orgNPI = FHIRExtractors.findMatchingIdentifier(
@@ -161,7 +167,7 @@ public class DataResource {
         }
 
         // If we're provided a file checksum, verify it matches, if so, return a 304
-        if (returnCachedValue(filePointer, fileChecksum, modifiedHeader)) {
+        if (returnCachedValue(filePointer, metadata, fileChecksum, modifiedHeader)) {
             return Response.status(Response.Status.NOT_MODIFIED).build();
         }
 
@@ -171,11 +177,11 @@ public class DataResource {
         // request bytes, ignore everything else
         boolean compressResponse = shouldGzipCompress(acceptEncoding);
         if (rangeHeader != null) {
-            response = buildRangedRequest(fileID, filePointer, rangeHeader);
+            response = buildRangedRequest(fileID, filePointer, metadata, rangeHeader);
         } else {
             // Return a non-ranged streamed response if the requester doesn't actually send
             // the range header, or if we don't understand the range unit
-            response = buildDefaultResponse(fileID, filePointer, compressResponse);
+            response = buildDefaultResponse(fileID, filePointer, metadata, compressResponse);
         }
 
         // Set the cache control headers to make sure the file isn't retained in transit
@@ -190,7 +196,8 @@ public class DataResource {
         return responseBuilder.build();
     }
 
-    private Response buildDefaultResponse(String fileID, FileManager.FilePointer filePointer, boolean compressResponse) {
+    private Response buildDefaultResponse(String fileID, FileManager.V3FilePointer filePointer,
+                                          FileMetadata metadata, boolean compressResponse) {
         FileInputStream fileInputStream;
         try {
             fileInputStream = new FileInputStream(filePointer.getFile());
@@ -198,12 +205,12 @@ public class DataResource {
             throw fileReadFailure(fileID, filePointer, e);
         }
 
-        StreamingOutput streamingOutput = new CompressibleStreamingOutput(fileInputStream, filePointer.isCompressed(), compressResponse);
+        StreamingOutput streamingOutput = new CompressibleStreamingOutput(fileInputStream, true, compressResponse);
 
         Response.ResponseBuilder builder = Response
             .status(Response.Status.OK)
             .entity(streamingOutput)
-            .header(HttpHeaders.ETAG, filePointer.getChecksum())
+            .header(HttpHeaders.ETAG, metadata.checksum())
             .header(HttpHeaders.LAST_MODIFIED, filePointer.getCreationTime().toInstant().toEpochMilli());
         if (compressResponse) {
             builder.encoding("gzip");
@@ -212,7 +219,8 @@ public class DataResource {
         return builder.build();
     }
 
-    private Response buildRangedRequest(String fileID, FileManager.FilePointer filePointer, RangeHeader range) {
+    private Response buildRangedRequest(String fileID, FileManager.V3FilePointer filePointer,
+                                        FileMetadata metadata, RangeHeader range) {
         if (!range.getUnit().equals(ACCEPTED_RANGE_VALUE)) {
             throw new WebApplicationException("Only `bytes` are acceptable as ranges",
                     Response.Status.REQUESTED_RANGE_NOT_SATISFIABLE);
@@ -222,7 +230,7 @@ public class DataResource {
             throw new WebApplicationException("Range end cannot be before begin",
                     Response.Status.REQUESTED_RANGE_NOT_SATISFIABLE);
         }
-        final long fileSize = getUncompressedFileSize(fileID, filePointer);
+        final long fileSize = metadata.uncompressedSize();
         if (rangeStart >= fileSize) {
             return Response.status(Response.Status.REQUESTED_RANGE_NOT_SATISFIABLE)
                     .header(HttpHeaders.CONTENT_RANGE, String.format("bytes */%d", fileSize))
@@ -264,44 +272,53 @@ public class DataResource {
         }
     }
 
-    // We need to get the uncompressed file size every time a user streams an individual chunk of a file.  That's a
-    // costly check since we have to uncompress the file to do it, so we're going to cache the values.
-    private long getUncompressedFileSize(String fileID, FileManager.FilePointer filePointer) {
+    private FileMetadata getFileMetadata(String fileID, FileManager.V3FilePointer filePointer) {
+        final java.nio.file.Path path = filePointer.getFile().toPath().toAbsolutePath().normalize();
+        final FileVersion version = new FileVersion(path, filePointer.getFileSize(),
+                filePointer.getLastModifiedTime(), filePointer.getFileKey());
+        return fileMetadata.get(version, key -> readFileMetadata(fileID, filePointer, key));
+    }
+
+    private FileMetadata readFileMetadata(String fileID, FileManager.V3FilePointer filePointer, FileVersion version) {
+        final SHA256.Digest digest = new SHA256.Digest();
         try {
-            // Batch metadata stores the gzip size, but ranges address the decompressed bytes.
-            final String cacheKey = filePointer.getFile().getAbsolutePath() + ":" + filePointer.getChecksum();
-            final Long cachedSize = uncompressedFileSizes.getIfPresent(cacheKey);
-            if (cachedSize != null) {
-                return cachedSize;
+            final long uncompressedSize;
+            try (InputStream stream = filePointer.getUncompressedInputStream();
+                 DigestInputStream input = new DigestInputStream(stream, digest)) {
+                uncompressedSize = input.transferTo(OutputStream.nullOutputStream());
             }
-            try (InputStream inputStream = filePointer.getUncompressedInputStream()) {
-                final long fileSize = inputStream.transferTo(OutputStream.nullOutputStream());
-                uncompressedFileSizes.put(cacheKey, fileSize);
-                return fileSize;
+            final BasicFileAttributes attributes = Files.readAttributes(version.path(), BasicFileAttributes.class,
+                    LinkOption.NOFOLLOW_LINKS);
+            final FileVersion current = new FileVersion(version.path(), attributes.size(),
+                    attributes.lastModifiedTime(), attributes.fileKey());
+            if (!attributes.isRegularFile() || !version.equals(current)) {
+                throw new IOException("Export file changed while reading metadata");
             }
+            return new FileMetadata(Hex.toHexString(digest.digest()), uncompressedSize);
         } catch (IOException e) {
+            logger.error("Unable to read export file metadata {}", version.path(), e);
             throw fileReadFailure(fileID, filePointer, e);
         }
     }
 
     // Try to distinguish between whether the file isn't there, or whether it's there and we just can't read it
-    private WebApplicationException fileReadFailure(String fileID, FileManager.FilePointer filePointer, IOException cause) {
+    private WebApplicationException fileReadFailure(String fileID, FileManager.V3FilePointer filePointer, IOException cause) {
         final Response.Status status = Files.notExists(filePointer.getFile().toPath(), LinkOption.NOFOLLOW_LINKS)
                 ? Response.Status.GONE : Response.Status.INTERNAL_SERVER_ERROR;
         return new WebApplicationException(String.format("Unable to open file `%s`.", fileID), cause, status);
     }
 
-    private void ensureFileExists(FileManager.FilePointer filePointer) {
+    private void ensureFileExists(FileManager.V3FilePointer filePointer) {
         if (Files.notExists(filePointer.getFile().toPath(), LinkOption.NOFOLLOW_LINKS)) {
             throw new WebApplicationException("Export file has been purged", Response.Status.GONE);
         }
     }
 
     @SuppressWarnings("OptionalUsedAsFieldOrParameterType")
-    private boolean returnCachedValue(FileManager.FilePointer filePointer, Optional<String> checksum,
-            Optional<String> modifiedSince) {
+    private boolean returnCachedValue(FileManager.V3FilePointer filePointer, FileMetadata metadata,
+            Optional<String> checksum, Optional<String> modifiedSince) {
         // If we're provided a file checksum, verify it matches, if so, return a 304
-        if (checksum.isPresent() && checksum.get().equals(filePointer.getChecksum())) {
+        if (checksum.isPresent() && checksum.get().equals(metadata.checksum())) {
             return true;
         }
 
@@ -326,5 +343,11 @@ public class DataResource {
     @SuppressWarnings("OptionalUsedAsFieldOrParameterType")
     private boolean shouldGzipCompress(Optional<String> acceptEncoding) {
         return (acceptEncoding.isPresent()) && (acceptEncoding.get().toLowerCase().contains(GzipUtil.GZIP));
+    }
+
+    public record FileVersion(java.nio.file.Path path, long compressedSize, FileTime lastModified, Object fileKey) {
+    }
+
+    public record FileMetadata(String checksum, long uncompressedSize) {
     }
 }

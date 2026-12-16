@@ -21,6 +21,8 @@ import jakarta.ws.rs.client.Invocation;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.Response;
 import org.apache.commons.io.FileUtils;
+import org.bouncycastle.jcajce.provider.digest.SHA256;
+import org.bouncycastle.util.encoders.Hex;
 import org.eclipse.jetty.http.HttpStatus;
 import org.hl7.fhir.r4.model.Organization;
 import org.junit.jupiter.api.BeforeEach;
@@ -36,6 +38,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mockito;
 
 import java.io.File;
+import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.StringWriter;
@@ -43,8 +46,11 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.BasicFileAttributes;
+import java.nio.file.attribute.FileTime;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -99,7 +105,7 @@ class DataResourceUnitTest {
             final File tempPath = FileUtils.getTempDirectory();
             File file = File.createTempFile("test", ".ndjson", tempPath);
             FileUtils.writeByteArrayToFile(file, GzipUtil.compress(testData));
-            return new FileManager.FilePointer("", file.length(), UUID.randomUUID(), OffsetDateTime.now(ZoneOffset.UTC), file, true);
+            return v3File(file.toPath());
         });
 
         boolean expectGzipCompressed =
@@ -118,23 +124,25 @@ class DataResourceUnitTest {
 
         assertAll(() -> assertEquals("This is a test", responseBody, "Should have correct string"),
             () -> assertEquals(HttpStatus.OK_200, response.getStatus(), "Should have ok status"),
-            () -> assertNotNull(response.getHeaderString(HttpHeaders.ETAG), "Should have eTag"));
+            () -> assertEquals(checksumOf(testData), response.getHeaderString(HttpHeaders.ETAG), "Should have eTag"));
         verify(manager).getV3File(Mockito.any(UUID.class), eq(JOB_ID), eq(FILE_ID));
     }
 
     @Test
     void olderExistingFileRemainsDownloadable(@TempDir Path directory) throws IOException {
         final Path file = Files.write(directory.resolve("test.ndjson"), GzipUtil.compress("This is a test"));
+        Files.setLastModifiedTime(file, FileTime.from(OffsetDateTime.now(ZoneOffset.UTC).minusDays(3).toInstant()));
         when(manager.getV3File(Mockito.any(), Mockito.anyString(), Mockito.anyString())).thenReturn(
-            new FileManager.FilePointer("matching", Files.size(file), UUID.randomUUID(),
-                OffsetDateTime.now(ZoneOffset.UTC).minusDays(3), file.toFile(), true));
+            v3File(file));
 
         assertEquals("This is a test", readResponse(RESOURCE.target(DOWNLOAD_PATH).request().get(), false));
-        assertEquals(HttpStatus.OK_200, RESOURCE.target(DOWNLOAD_PATH).request().head().getStatus());
+        final Response head = RESOURCE.target(DOWNLOAD_PATH).request().head();
+        assertEquals(HttpStatus.OK_200, head.getStatus());
+        final String checksum = head.getHeaderString(HttpHeaders.ETAG);
         assertEquals(HttpStatus.NOT_MODIFIED_304, RESOURCE.target(DOWNLOAD_PATH).request()
-            .header(HttpHeaders.IF_NONE_MATCH, "matching").get().getStatus());
+            .header(HttpHeaders.IF_NONE_MATCH, checksum).get().getStatus());
         assertEquals(HttpStatus.NOT_MODIFIED_304, RESOURCE.target(DOWNLOAD_PATH).request()
-            .header(HttpHeaders.IF_NONE_MATCH, "matching").head().getStatus());
+            .header(HttpHeaders.IF_NONE_MATCH, checksum).head().getStatus());
     }
 
     @Test
@@ -153,8 +161,7 @@ class DataResourceUnitTest {
     void filePurgedAfterLookupReturnsGone(@TempDir Path directory) throws IOException {
         final Path file = Files.write(directory.resolve("test.ndjson"), GzipUtil.compress("This is a test"));
         when(manager.getV3File(Mockito.any(), Mockito.anyString(), Mockito.anyString())).thenReturn(
-            new FileManager.FilePointer("matching", Files.size(file), UUID.randomUUID(),
-                OffsetDateTime.now(ZoneOffset.UTC), file.toFile(), true));
+            v3File(file));
         Files.delete(file);
 
         assertEquals(HttpStatus.GONE_410, RESOURCE.target(DOWNLOAD_PATH).request().get().getStatus());
@@ -178,7 +185,7 @@ class DataResourceUnitTest {
         FileUtils.writeByteArrayToFile(file, GzipUtil.compress(randomString));
 
         when(manager.getV3File(Mockito.any(), Mockito.anyString(), Mockito.anyString())).thenReturn(
-            new FileManager.FilePointer("", file.length(), UUID.randomUUID(), OffsetDateTime.now(ZoneOffset.UTC), file, true)
+            v3File(file.toPath())
         );
 
         Response head = RESOURCE.target(DOWNLOAD_PATH).request().head();
@@ -288,8 +295,7 @@ class DataResourceUnitTest {
         final Path path = directory.resolve("test.ndjson");
         Files.write(path, GzipUtil.compress(content));
         when(manager.getV3File(Mockito.any(), Mockito.anyString(), Mockito.anyString())).thenReturn(
-            new FileManager.FilePointer("", Files.size(path), UUID.randomUUID(),
-                OffsetDateTime.now(ZoneOffset.UTC), path.toFile(), true)
+            v3File(path)
         );
 
         Invocation.Builder requestBuilder = RESOURCE.target(DOWNLOAD_PATH).request()
@@ -310,8 +316,7 @@ class DataResourceUnitTest {
         final Path path = directory.resolve("empty.ndjson");
         Files.write(path, GzipUtil.compress(""));
         when(manager.getV3File(Mockito.any(), Mockito.anyString(), Mockito.anyString())).thenReturn(
-            new FileManager.FilePointer("", Files.size(path), UUID.randomUUID(),
-                OffsetDateTime.now(ZoneOffset.UTC), path.toFile(), true)
+            v3File(path)
         );
 
         final Response response = RESOURCE.target(DOWNLOAD_PATH).request()
@@ -326,8 +331,7 @@ class DataResourceUnitTest {
         Files.write(path, GzipUtil.compress("first"));
         Files.write(path, GzipUtil.compress("second"), StandardOpenOption.APPEND);
         when(manager.getV3File(Mockito.any(), Mockito.anyString(), Mockito.anyString())).thenReturn(
-            new FileManager.FilePointer("", Files.size(path), UUID.randomUUID(),
-                OffsetDateTime.now(ZoneOffset.UTC), path.toFile(), true)
+            v3File(path)
         );
 
         final Response response = RESOURCE.target(DOWNLOAD_PATH).request()
@@ -339,25 +343,84 @@ class DataResourceUnitTest {
     }
 
     @Test
-    void cachesUncompressedSizeAcrossRequestsAndInvalidatesOnChecksumChange(@TempDir Path directory) throws IOException {
+    void cachesMetadataAcrossRequestsAndInvalidatesOnFileChange(@TempDir Path directory) throws IOException {
         final Path path = directory.resolve("cached.ndjson");
         Files.write(path, GzipUtil.compress("test data"));
-        FileManager.FilePointer pointer = spy(new FileManager.FilePointer("original", Files.size(path),
-            UUID.randomUUID(), OffsetDateTime.now(ZoneOffset.UTC), path.toFile(), true));
+        FileManager.V3FilePointer pointer = spy(v3File(path));
         when(manager.getV3File(Mockito.any(), Mockito.anyString(), Mockito.anyString())).thenReturn(pointer);
 
-        assertEquals("9", RESOURCE.target(DOWNLOAD_PATH).request().head()
-            .getHeaderString(HttpHeaders.CONTENT_LENGTH));
-        assertEquals("9", RESOURCE.target(DOWNLOAD_PATH).request().head()
-            .getHeaderString(HttpHeaders.CONTENT_LENGTH));
+        final Response head = RESOURCE.target(DOWNLOAD_PATH).request().head();
+        assertEquals("9", head.getHeaderString(HttpHeaders.CONTENT_LENGTH));
+        assertEquals(checksumOf("test data"), head.getHeaderString(HttpHeaders.ETAG));
+        assertEquals("9", RESOURCE.target(DOWNLOAD_PATH).request().head().getHeaderString(HttpHeaders.CONTENT_LENGTH));
+        assertEquals(HttpStatus.NOT_MODIFIED_304, RESOURCE.target(DOWNLOAD_PATH).request()
+            .header(HttpHeaders.IF_NONE_MATCH, checksumOf("test data")).get().getStatus());
         verify(pointer, times(1)).getUncompressedInputStream();
 
-        FileManager.FilePointer updated = spy(new FileManager.FilePointer("updated", Files.size(path),
-            UUID.randomUUID(), OffsetDateTime.now(ZoneOffset.UTC), path.toFile(), true));
+        Files.write(path, GzipUtil.compress("new stuff"));
+        assertEquals(pointer.getFileSize(), Files.size(path));
+        Files.setLastModifiedTime(path, FileTime.from(pointer.getCreationTime().toInstant().plusSeconds(5)));
+        FileManager.V3FilePointer updated = spy(v3File(path));
         when(manager.getV3File(Mockito.any(), Mockito.anyString(), Mockito.anyString())).thenReturn(updated);
-        assertEquals("9", RESOURCE.target(DOWNLOAD_PATH).request().head()
-            .getHeaderString(HttpHeaders.CONTENT_LENGTH));
+        final Response updatedHead = RESOURCE.target(DOWNLOAD_PATH).request().head();
+        assertEquals("9", updatedHead.getHeaderString(HttpHeaders.CONTENT_LENGTH));
+        assertEquals(checksumOf("new stuff"), updatedHead.getHeaderString(HttpHeaders.ETAG));
         verify(updated, times(1)).getUncompressedInputStream();
+
+        assertEquals(HttpStatus.PARTIAL_CONTENT_206, RESOURCE.target(DOWNLOAD_PATH).request()
+            .header(RANGE, "bytes=0-0").get().getStatus());
+        verify(updated, times(2)).getUncompressedInputStream();
+    }
+
+    @Test
+    void warmCacheStillChecksAuthorizationAndFileExistence(@TempDir Path directory) throws IOException {
+        final Path path = Files.write(directory.resolve("cached.ndjson"), GzipUtil.compress("test data"));
+        when(manager.getV3File(Mockito.any(), Mockito.anyString(), Mockito.anyString())).thenReturn(v3File(path));
+        assertEquals(HttpStatus.OK_200, RESOURCE.target(DOWNLOAD_PATH).request().head().getStatus());
+
+        when(manager.getV3File(Mockito.any(), Mockito.anyString(), Mockito.anyString()))
+            .thenThrow(new WebApplicationException("Cannot find job", Response.Status.NOT_FOUND));
+        assertEquals(HttpStatus.NOT_FOUND_404, RESOURCE.target(DOWNLOAD_PATH).request().head().getStatus());
+
+        doReturn(v3File(path)).when(manager).getV3File(Mockito.any(), Mockito.anyString(), Mockito.anyString());
+        Files.delete(path);
+        assertEquals(HttpStatus.GONE_410, RESOURCE.target(DOWNLOAD_PATH).request()
+            .header(HttpHeaders.IF_NONE_MATCH, checksumOf("test data")).head().getStatus());
+    }
+
+    @Test
+    void corruptGzipDoesNotCacheFailure(@TempDir Path directory) throws IOException {
+        final Path path = Files.writeString(directory.resolve("corrupt.ndjson"), "not gzip");
+        FileManager.V3FilePointer pointer = spy(v3File(path));
+        when(manager.getV3File(Mockito.any(), Mockito.anyString(), Mockito.anyString())).thenReturn(pointer);
+        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR_500, RESOURCE.target(DOWNLOAD_PATH).request().head().getStatus());
+        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR_500, RESOURCE.target(DOWNLOAD_PATH).request().head().getStatus());
+        verify(pointer, times(2)).getUncompressedInputStream();
+
+        Files.write(path, GzipUtil.compress("recovered"));
+        when(manager.getV3File(Mockito.any(), Mockito.anyString(), Mockito.anyString())).thenReturn(v3File(path));
+        final Response response = RESOURCE.target(DOWNLOAD_PATH).request().head();
+        assertEquals(HttpStatus.OK_200, response.getStatus());
+        assertEquals(String.valueOf("recovered".length()), response.getHeaderString(HttpHeaders.CONTENT_LENGTH));
+    }
+
+    @Test
+    void doesNotReturnMetadataIfFileChangesDuringScan(@TempDir Path directory) throws IOException {
+        final Path path = Files.write(directory.resolve("changing.ndjson"), GzipUtil.compress("test data"));
+        FileManager.V3FilePointer pointer = spy(v3File(path));
+        doAnswer(invocation -> new FilterInputStream((InputStream) invocation.callRealMethod()) {
+            @Override
+            public void close() throws IOException {
+                super.close();
+                Files.setLastModifiedTime(path, FileTime.from(pointer.getCreationTime().toInstant().plusSeconds(5)));
+            }
+        }).when(pointer).getUncompressedInputStream();
+
+        when(manager.getV3File(Mockito.any(), Mockito.anyString(), Mockito.anyString())).thenReturn(pointer);
+        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR_500, RESOURCE.target(DOWNLOAD_PATH).request().head().getStatus());
+
+        when(manager.getV3File(Mockito.any(), Mockito.anyString(), Mockito.anyString())).thenReturn(v3File(path));
+        assertEquals(HttpStatus.OK_200, RESOURCE.target(DOWNLOAD_PATH).request().head().getStatus());
     }
 
     @Test
@@ -366,7 +429,7 @@ class DataResourceUnitTest {
             final File tempPath = FileUtils.getTempDirectory();
             final File file = File.createTempFile("test", ".ndjson", tempPath);
             FileUtils.writeByteArrayToFile(file, GzipUtil.compress("This is a test"));
-            return new FileManager.FilePointer("", file.length(), UUID.randomUUID(), OffsetDateTime.now(ZoneOffset.UTC), file, true);
+            return v3File(file.toPath());
         });
 
         final Response response = RESOURCE.target(DOWNLOAD_PATH)
@@ -392,7 +455,8 @@ class DataResourceUnitTest {
                 final File tempPath = FileUtils.getTempDirectory();
                 final File file = File.createTempFile("test", ".ndjson", tempPath);
                 FileUtils.writeByteArrayToFile(file, GzipUtil.compress("This is a test"));
-                return new FileManager.FilePointer("This should match", file.length(), UUID.randomUUID(), modifiedDate, file, true);
+                Files.setLastModifiedTime(file.toPath(), FileTime.from(modifiedDate.toInstant()));
+                return v3File(file.toPath());
             });
         }
 
@@ -422,7 +486,7 @@ class DataResourceUnitTest {
         void testCorrectETagHeader(String method) {
             final Invocation.Builder builder = RESOURCE.target(DOWNLOAD_PATH)
                     .request()
-                    .header(HttpHeaders.IF_NONE_MATCH, "This should match");
+                    .header(HttpHeaders.IF_NONE_MATCH, checksumOf("This is a test"));
 
             final Response response = createHTTPMethodCall(method, builder);
 
@@ -434,7 +498,7 @@ class DataResourceUnitTest {
             final Invocation.Builder builder = RESOURCE.target(DOWNLOAD_PATH)
                     .request()
                     .header(org.apache.hc.core5.http.HttpHeaders.ACCEPT, "application/ndjson")
-                    .header(HttpHeaders.IF_NONE_MATCH, "This should match--gzip");
+                    .header(HttpHeaders.IF_NONE_MATCH, checksumOf("This is a test") + "--gzip");
 
             final Response response = createHTTPMethodCall(method, builder);
 
@@ -488,6 +552,15 @@ class DataResourceUnitTest {
                         new HttpRangeHeaderParamConverterProvider(),
                         new ChecksumConverterProvider(),
                         new StreamingContentSizeFilter()), false);
+    }
+
+    private static FileManager.V3FilePointer v3File(Path path) throws IOException {
+        return new FileManager.V3FilePointer(path, UUID.fromString(JOB_ID),
+            Files.readAttributes(path, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS));
+    }
+
+    private static String checksumOf(String content) {
+        return Hex.toHexString(new SHA256.Digest().digest(content.getBytes(StandardCharsets.UTF_8)));
     }
 
     private static String buildRandomString() throws IOException {

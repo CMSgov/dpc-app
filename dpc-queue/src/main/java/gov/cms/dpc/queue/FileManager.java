@@ -7,7 +7,6 @@ import gov.cms.dpc.queue.models.JobQueueBatchFile;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Response;
-import org.bouncycastle.jcajce.provider.digest.SHA256;
 import org.bouncycastle.util.encoders.Hex;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -16,14 +15,13 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.attribute.BasicFileAttributes;
-import java.security.DigestInputStream;
+import java.nio.file.attribute.FileTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.UUID;
@@ -52,7 +50,7 @@ public class FileManager {
     }
 
     // v3 files are named *.ndjson, but are always gzip compressed (despite not having a .gz file extension)
-    public FilePointer getV3File(UUID organizationID, String jobID, String fileID) {
+    public V3FilePointer getV3File(UUID organizationID, String jobID, String fileID) {
         // Make sure they didn't get cute with the file name
         if (fileID.isBlank() || !Paths.get(fileID).getFileName().toString().equals(fileID)
                 || fileID.equals(".") || fileID.equals("..") || fileID.contains("\\")) {
@@ -65,21 +63,7 @@ public class FileManager {
             throw new WebApplicationException("Cannot find file", Response.Status.NOT_FOUND);
         }
 
-        try (InputStream fileStream = Files.newInputStream(path);
-             InputStream stream = new GZIPInputStream(fileStream)) {
-            final SHA256.Digest digest = new SHA256.Digest();
-            try (DigestInputStream input = new DigestInputStream(stream, digest)) {
-                input.transferTo(OutputStream.nullOutputStream());
-            }
-            return new FilePointer(Hex.toHexString(digest.digest()), attributes.size(),
-                    UUID.fromString(jobID), attributes.lastModifiedTime().toInstant().atOffset(ZoneOffset.UTC),
-                    path.toFile(), true);
-        } catch (NoSuchFileException e) {
-            throw new WebApplicationException("Export file has been purged", e, Response.Status.GONE);
-        } catch (IOException e) {
-            logger.error("Unable to read export file {}", path, e);
-            throw new WebApplicationException("Cannot read file", e, Response.Status.INTERNAL_SERVER_ERROR);
-        }
+        return new V3FilePointer(path, UUID.fromString(jobID), attributes);
     }
 
     private Path getV3JobDirectory(UUID organizationID, String jobID) {
@@ -151,6 +135,57 @@ public class FileManager {
             jobQueueBatch.getStartTime().orElseThrow(() -> new IllegalStateException("Cannot find start time of completed job")),
             new File(path.toString()),
             compressed);
+    }
+
+    public static class V3FilePointer {
+
+        private final Path path;
+        private final UUID jobID;
+        private final BasicFileAttributes attributes;
+
+        public V3FilePointer(Path path, UUID jobID, BasicFileAttributes attributes) {
+            this.path = path;
+            this.jobID = jobID;
+            this.attributes = attributes;
+        }
+
+        public File getFile() {
+            return path.toFile();
+        }
+
+        public long getFileSize() {
+            return attributes.size();
+        }
+
+        public UUID getJobID() {
+            return jobID;
+        }
+
+        public OffsetDateTime getCreationTime() {
+            return attributes.lastModifiedTime().toInstant().atOffset(ZoneOffset.UTC);
+        }
+
+        public Object getFileKey() {
+            return attributes.fileKey();
+        }
+
+        public FileTime getLastModifiedTime() {
+            return attributes.lastModifiedTime();
+        }
+
+        public InputStream getUncompressedInputStream() throws IOException {
+            final InputStream fileStream = Files.newInputStream(path);
+            try {
+                return new GZIPInputStream(fileStream);
+            } catch (IOException e) {
+                try {
+                    fileStream.close();
+                } catch (IOException closeError) {
+                    e.addSuppressed(closeError);
+                }
+                throw e;
+            }
+        }
     }
 
     public static class FilePointer {

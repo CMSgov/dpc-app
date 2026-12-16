@@ -6,7 +6,6 @@ import gov.cms.dpc.queue.models.JobQueueBatchFile;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Response;
 import org.apache.commons.io.FileUtils;
-import org.bouncycastle.util.encoders.Hex;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.MockedStatic;
@@ -17,7 +16,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.attribute.FileTime;
-import java.security.MessageDigest;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -99,14 +97,11 @@ class FileManagerUnitTest {
 		stubV3Job(jobID);
 
 		FileManager fileManager = new FileManager(directory.resolve("legacy").toString(), directory.toString(), queue);
-		FileManager.FilePointer filePointer = fileManager.getV3File(organizationID, jobID.toString(), fileName);
+		FileManager.V3FilePointer filePointer = fileManager.getV3File(organizationID, jobID.toString(), fileName);
 		assertEquals(path.toFile(), filePointer.getFile());
-		assertTrue(filePointer.isCompressed());
 		assertEquals(Files.size(path), filePointer.getFileSize());
 		assertEquals(jobID, filePointer.getJobID());
 		assertEquals(Files.getLastModifiedTime(path).toInstant().atOffset(ZoneOffset.UTC), filePointer.getCreationTime());
-		assertEquals(Hex.toHexString(MessageDigest.getInstance("SHA-256")
-			.digest(content.getBytes(StandardCharsets.UTF_8))), filePointer.getChecksum());
 		try (InputStream stream = filePointer.getUncompressedInputStream()) {
 			assertEquals(content, new String(stream.readAllBytes(), StandardCharsets.UTF_8));
 		}
@@ -151,7 +146,7 @@ class FileManagerUnitTest {
 	}
 
 	@Test
-	void r4DoesNotTreatInvalidFileContentsAsPurge(@TempDir Path directory) throws IOException {
+	void r4ResolvesCorruptFilesWithoutReadingThem(@TempDir Path directory) throws IOException {
 		UUID jobID = UUID.randomUUID();
 		String jobId = jobID.toString();
 		Path jobDirectory = Files.createDirectory(directory.resolve(jobId));
@@ -160,8 +155,8 @@ class FileManagerUnitTest {
 		stubV3Job(jobID);
 		FileManager fileManager = new FileManager(directory.resolve("legacy").toString(), directory.toString(), queue);
 
-		assertEquals(Response.Status.INTERNAL_SERVER_ERROR.getStatusCode(), assertThrows(WebApplicationException.class,
-			() -> fileManager.getV3File(organizationID, jobId, "corrupt")).getResponse().getStatus());
+		assertEquals(jobDirectory.resolve("corrupt.ndjson").toFile(),
+			fileManager.getV3File(organizationID, jobId, "corrupt").getFile());
 		assertEquals(Response.Status.NOT_FOUND.getStatusCode(), assertThrows(WebApplicationException.class,
 			() -> fileManager.getV3File(organizationID, jobId, "notAFile")).getResponse().getStatus());
 	}
