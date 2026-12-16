@@ -72,8 +72,38 @@ env:
   TENV_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
 jobs:
+  validate-inputs:
+    name: Validate Inputs
+    runs-on: >-
+      codebuild-dpc-app${{
+        contains(fromJSON('["prod", "sandbox"]'), inputs.env) && '-prod' || '-non-prod'
+      }}-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - name: Run and Fail if Inputs Invalid
+        if: ${{ inputs.env != inputs.confirm_env }}
+        run: |
+          echo "Target deployment environment \"${{ inputs.env }}\" must be specified and match confirmed deployment environment \"${{ inputs.confirm_env }}\"."
+          exit 1
+
+      - name: Fail if non-release image tag used for upper environments
+        if: ${{ (inputs.env == 'sandbox' || inputs.env == 'prod') && !startsWith(inputs.ecr_image_tag, 'rls-r') }}
+        run: |
+          echo "Release tag must be explicitly specified with format 'rls-rXYZ' for upper environments."
+          exit 1
+
+  update-sops:
+    name: 'Update sops parameters'
+    needs: validate-inputs
+    uses: ./.github/workflows/tofu-apply.yml
+    permissions:
+      id-token: write
+      contents: read
+    with:
+      environment: ${{ inputs.env }}
+    secrets: inherit
   deploy:
     name: Deploy
+    needs: update-sops
     permissions:
       contents: read
       id-token: write
@@ -84,12 +114,6 @@ jobs:
     outputs:
       image_tag: ${{ steps.image-tag.outputs.image_tag }}
     steps:
-      - name: Run and Fail if Inputs Invalid
-        if: ${{ inputs.env != inputs.confirm_env }}
-        run: |
-          echo "Target deployment environment \"${{ inputs.env }}\" must be specified and match confirmed deployment environment \"${{ inputs.confirm_env }}\"."
-          exit 1
-
       - name: AWS Credentials (non-prod)
         if: ${{ inputs.env == 'dev' || inputs.env == 'test' }}
         uses: aws-actions/configure-aws-credentials@ec61189d14ec14c8efccab744f656cffd0e33f37 # v6.1.0
@@ -102,12 +126,6 @@ jobs:
         with:
           aws-region: ${{ vars.AWS_REGION }}
           role-to-assume: arn:aws:iam::${{ secrets.PROD_ACCOUNT_ID }}:role/delegatedadmin/developer/dpc-${{ inputs.env }}-github-actions
-
-      - name: Fail if non-release image tag used for upper environments
-        if: ${{ (inputs.env == 'sandbox' || inputs.env == 'prod') && !startsWith(inputs.ecr_image_tag, 'rls-r') }}
-        run: |
-          echo "Release tag must be explicitly specified with format 'rls-rXYZ' for upper environments."
-          exit 1
 
       - name: Set Deployed Image Tag
         id: image-tag
