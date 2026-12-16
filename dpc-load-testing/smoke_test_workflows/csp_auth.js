@@ -109,14 +109,17 @@ export function checkCspAuthWorkflow(data) {
     return;
   }
 
-  // Follow the redirect once and assert that the CS did not reject the client configuration.
+  // Step4: follow the redirect into the CSP. A correctly configured request ends on the
+  // CSP's own login page (200). A rejected client config bounces back to our callback with
+  // error=, which would otherwise end as a 200 on our own failure page.So this checks the final
+  // URL as well as the status.
   if (__ENV.ENVIRONMENT !== 'local') {
-    const cspResponse = http.get(location, { redirects: 0 });
-    const cspLocation = cspResponse.headers['Location'] || '';
+    const cspResponse = http.get(location, { redirects: 5 });
+    const finalUrl = cspResponse.url || '';
     check(cspResponse, {
-      [`${provider}: CSP accepts authorize request`]: res => res && res.status < 400,
-      [`${provider}: CSP did not reject client config`]: () =>
-        !(cspLocation.includes(`/auth/${provider}/callback`) && cspLocation.includes('error=')),
+      [`${provider}: CSP serves its login page`]: res => res.status === 200,
+      [`${provider}: CSP did not bounce back to portal`]: () =>
+        !finalUrl.startsWith(expectedCallbackHosts[__ENV.ENVIRONMENT]) && !finalUrl.includes('error='),
     });
   }
 }
