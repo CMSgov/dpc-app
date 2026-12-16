@@ -65,7 +65,8 @@ public class FileManager {
             throw new WebApplicationException("Cannot find file", Response.Status.NOT_FOUND);
         }
 
-        try (InputStream stream = new GZIPInputStream(Files.newInputStream(path))) {
+        try (InputStream fileStream = Files.newInputStream(path);
+             InputStream stream = new GZIPInputStream(fileStream)) {
             final SHA256.Digest digest = new SHA256.Digest();
             try (DigestInputStream input = new DigestInputStream(stream, digest)) {
                 input.transferTo(OutputStream.nullOutputStream());
