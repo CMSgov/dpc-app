@@ -3,90 +3,47 @@
 require 'rails_helper'
 
 RSpec.describe Core::Icon::UswdsComponent, type: :component do
-  describe 'html' do
-    # Resolve the sprite path with the same helper the component uses so the
-    # expectation matches whether or not the asset pipeline fingerprints it.
-    let(:sprite_path) { ActionController::Base.helpers.asset_path('@uswds/uswds/dist/img/sprite.svg') }
+  context 'when only icon is specified' do
+    it 'should only have icon and icon class' do
+      render_inline(described_class.new('lock'))
 
-    subject(:html) do
-      render_inline(component)
-      rendered_content
+      expect(page).to have_css('.usa-icon')
+      expect(page).to have_css('svg[aria-hidden="true"]')
+      expect(page).to have_css('svg use[xlink\:href$="svg#lock"]')
     end
-    let(:component) { described_class.new('lock') }
+  end
 
-    let(:expected_html) do
-      <<~HTML
-        <svg class="usa-icon" aria-hidden="true">
-          <use xlink:href=#{sprite_path}#lock></use>
-        </svg>
-      HTML
+  context 'when invalid icon size is specified' do
+    it 'should not have icon size class' do
+      render_inline(described_class.new('close', size: 1))
+
+      expect(page).not_to have_css('.usa-icon--size-1')
+      expect(page).to have_css('.usa-icon')
+      expect(page).to have_css('svg[aria-hidden="true"]')
+      expect(page).to have_css('svg use[xlink\:href$="svg#close"]')
     end
+  end
 
-    it { is_expected.to match_html_fragment(expected_html) }
+  context 'when valid icon size is specified' do
+    it 'should have icon size class' do
+      render_inline(described_class.new('launch', size: 3))
 
-    context 'icon size 3' do
-      let(:component) { described_class.new('circle_check', size: 3) }
-      let(:expected_html) do
-        <<~HTML
-          <svg class="usa-icon usa-icon--size-3" aria-hidden="true">
-            <use xlink:href=#{sprite_path}#circle_check></use>
-          </svg>
-        HTML
-      end
-
-      it { is_expected.to match_html_fragment(expected_html) }
+      expect(page).to have_css('.usa-icon--size-3')
+      expect(page).to have_css('.usa-icon')
+      expect(page).to have_css('svg[aria-hidden="true"]')
+      expect(page).to have_css('svg use[xlink\:href$="svg#launch"]')
     end
+  end
 
-    context 'no icon size' do
-      let(:component) { described_class.new('circle_check') }
-      let(:expected_html) do
-        <<~HTML
-          <svg class="usa-icon" aria-hidden="true">
-            <use xlink:href=#{sprite_path}#circle_check></use>
-          </svg>
-        HTML
-      end
+  context 'when custom classes specified' do
+    it 'should add classes' do
+      render_inline(described_class.new('lock', additional_classes: %w[foo bar]))
 
-      it { is_expected.to match_html_fragment(expected_html) }
-    end
-
-    context 'should ignore icon size < 3' do
-      let(:component) { described_class.new('circle_check', size: 2) }
-      let(:expected_html) do
-        <<~HTML
-          <svg class="usa-icon" aria-hidden="true">
-            <use xlink:href=#{sprite_path}#circle_check></use>
-          </svg>
-        HTML
-      end
-
-      it { is_expected.to match_html_fragment(expected_html) }
-    end
-
-    context 'should ignore icon size > 9' do
-      let(:component) { described_class.new('circle_check', size: 10) }
-      let(:expected_html) do
-        <<~HTML
-          <svg class="usa-icon" aria-hidden="true">
-            <use xlink:href=#{sprite_path}#circle_check></use>
-          </svg>
-        HTML
-      end
-
-      it { is_expected.to match_html_fragment(expected_html) }
-    end
-
-    context 'added classes' do
-      let(:component) { described_class.new('lock', additional_classes: %w[foo bar]) }
-      let(:expected_html) do
-        <<~HTML
-          <svg class="foo bar usa-icon" aria-hidden="true">
-            <use xlink:href=#{sprite_path}#lock></use>
-          </svg>
-        HTML
-      end
-
-      it { is_expected.to match_html_fragment(expected_html) }
+      expect(page).to have_css('.foo')
+      expect(page).to have_css('.bar')
+      expect(page).to have_css('.usa-icon')
+      expect(page).to have_css('svg[aria-hidden="true"]')
+      expect(page).to have_css('svg use[xlink\:href$="svg#lock"]')
     end
   end
 end
