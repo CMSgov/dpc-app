@@ -7,6 +7,7 @@ import gov.cms.dpc.api.auth.r4.OrganizationPrincipal;
 import gov.cms.dpc.common.annotations.NoHtml;
 import gov.cms.dpc.common.models.JobCompletionModel;
 import gov.cms.dpc.fhir.DPCResourceType;
+import gov.cms.dpc.fhir.FHIRMediaTypes;
 import gov.cms.dpc.fhir.annotations.FHIR;
 import gov.cms.dpc.fhir.stu3.FHIRExtractors;
 import gov.cms.dpc.oneecosystem.client.OneEcosystemClient;
@@ -29,6 +30,7 @@ import org.hl7.fhir.r4.model.OperationOutcome;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.io.UncheckedIOException;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Arrays;
@@ -71,27 +73,36 @@ public class JobResource {
         final List<JobQueueBatch> batches = this.queue.getJobBatches(jobUUID);
 
         if (batches.isEmpty()) {
-            return Response.status(HttpStatus.NOT_FOUND_404).entity(JOB_NOT_FOUND).build();
+            return buildErrorResponse(HttpStatus.NOT_FOUND_404, JOB_NOT_FOUND).build();
         }
 
         // Validate the batch
         final JobQueueBatch batch = batches.getFirst();
         logger.debug("Fetched Batch: {}", batch);
         if (!batch.getOrgID().equals(orgUUID)) {
-            return Response.status(HttpStatus.UNAUTHORIZED_401).entity("Invalid organization for job").build();
+            return buildErrorResponse(HttpStatus.UNAUTHORIZED_401, "Invalid organization for job").build();
         }
         if (!batch.isValid()) {
             throw new JobQueueFailure(jobUUID, batch.getBatchID(), "Fetched an invalid job model");
         }
 
         // Get JobStatus from the external client
-        final OneEcosystemJobStatus status = this.client.jobStatus(jobID);
+        final OneEcosystemJobStatus status;
+        try {
+            status = this.client.jobStatus(jobID);
+        } catch (UncheckedIOException | IllegalStateException e) {
+            logger.error("dpcMetric=oneEcosystemUnreachable,jobId={},reason={}", jobUUID, e.getMessage());
+            return buildErrorResponse(HttpStatus.BAD_GATEWAY_502,
+                    buildOperationOutcome(List.of("Unable to reach the export service to check job status: " + e.getMessage()))).build();
+        }
 
         Response.ResponseBuilder builder = Response.noContent();
 
         if (status.statusCode() == HttpStatus.INTERNAL_SERVER_ERROR_500) {
             // Job is reported as failed
-            throw new JobQueueFailure(jobUUID, batch.getBatchID(), "Batch failed");
+            logger.error("dpcMetric=jobStatusFailed,jobId={}", jobUUID);
+            builder = buildErrorResponse(HttpStatus.INTERNAL_SERVER_ERROR_500,
+                    buildOperationOutcome(List.of("The export service reported that the job failed")));
         } else if (status.statusCode() == HttpStatus.ACCEPTED_202) {
             // The job is still being processed
             builder = buildJobStatusInProgress(builder);
@@ -100,11 +111,14 @@ public class JobResource {
             builder = buildJobStatusCompleted(builder, status.body(), batch.getRequestUrl(), jobUUID);
         } else if (status.statusCode() == HttpStatus.BAD_REQUEST_400) {
             // Backend doesn't recognize the job ID
-            builder = builder.status(HttpStatus.NOT_FOUND_404).entity(JOB_NOT_FOUND);
+            logger.error("dpcMetric=jobStatusNotFound,jobId={}", jobUUID);
+            builder = buildErrorResponse(HttpStatus.NOT_FOUND_404,
+                    buildOperationOutcome(List.of("The export service did not recognize the job ID")));
         } else {
             // Unrecognized status
-            logger.error("Export job {} returned unrecognized backend status code {}", jobUUID, status.statusCode());
-            throw new JobQueueFailure(jobUUID, batch.getBatchID(), "Export job returned unrecognized status code: " + status.statusCode());
+            logger.error("dpcMetric=jobStatusUnrecognized,jobId={},statusCode={}", jobUUID, status.statusCode());
+            builder = buildErrorResponse(HttpStatus.BAD_GATEWAY_502,
+                    buildOperationOutcome(List.of("The export service returned an unrecognized status code: " + status.statusCode())));
         }
 
         return builder.build();
@@ -134,7 +148,15 @@ public class JobResource {
             return Response.status(HttpStatus.UNAUTHORIZED_401).entity("Invalid organization for job").build();
         }
 
-        final OneEcosystemJobStatus status = this.client.jobStatus(jobID);
+        final OneEcosystemJobStatus status;
+        try {
+            status = this.client.jobStatus(jobID);
+        } catch (UncheckedIOException | IllegalStateException e) {
+            logger.error("dpcMetric=oneEcosystemUnreachable,jobId={},reason={}", jobUUID, e.getMessage());
+            return Response.status(HttpStatus.BAD_GATEWAY_502)
+                    .entity(buildOperationOutcome(List.of("Unable to reach the export service to fetch job errors: " + e.getMessage())))
+                    .build();
+        }
         final List<String> errors = status.body() != null ? status.body().error() : List.of();
 
         return Response.ok(buildOperationOutcome(errors)).build();
@@ -147,6 +169,10 @@ public class JobResource {
                 .setCode(OperationOutcome.IssueType.PROCESSING)
                 .setDiagnostics(error));
         return outcome;
+    }
+
+    private Response.ResponseBuilder buildErrorResponse(int status, Object entity) {
+        return Response.status(status).type(FHIRMediaTypes.FHIR_JSON).entity(entity);
     }
 
     private Response.ResponseBuilder buildJobStatusInProgress(Response.ResponseBuilder builder) {

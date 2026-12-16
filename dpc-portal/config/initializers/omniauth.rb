@@ -83,7 +83,7 @@ LOGIN_DOT_GOV_CLIENT_CONFIG = {
 
 CLEAR_CLIENT_CONFIG = {
   name: :clear,
-  issuer: "https://#{CLEAR_CONFIG[:host]}/integrations",
+  issuer: "https://#{CLEAR_CONFIG[:issuer_host]}/integrations",
   scope: CLEAR_CONFIG[:authorize_scope],
   response_type: :code,
   client_auth_method: :client_secret_post,

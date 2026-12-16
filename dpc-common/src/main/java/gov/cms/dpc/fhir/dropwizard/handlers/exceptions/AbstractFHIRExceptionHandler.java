@@ -1,6 +1,7 @@
 package gov.cms.dpc.fhir.dropwizard.handlers.exceptions;
 
 import gov.cms.dpc.fhir.annotations.FHIR;
+import gov.cms.dpc.fhir.annotations.FHIRAsync;
 import io.dropwizard.jersey.errors.LoggingExceptionMapper;
 import jakarta.ws.rs.container.ResourceInfo;
 import jakarta.ws.rs.core.Response;
@@ -30,7 +31,7 @@ public abstract class AbstractFHIRExceptionHandler<E extends Throwable> extends 
         Method method = this.info.getResourceMethod();
         // Make sure we check if a parent class has the @FHIR annotation
         while (method != null) {
-            if (method.isAnnotationPresent(FHIR.class)) {
+            if (method.isAnnotationPresent(FHIR.class) || method.isAnnotationPresent(FHIRAsync.class)) {
                 return true;
             }
             Class<?> parent = method.getDeclaringClass().getSuperclass();

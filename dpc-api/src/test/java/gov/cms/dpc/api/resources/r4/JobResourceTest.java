@@ -11,7 +11,6 @@ import gov.cms.dpc.oneecosystem.models.OneEcosystemJobStatusOutput;
 import gov.cms.dpc.oneecosystem.models.OneEcosystemJobStatusResponse;
 import gov.cms.dpc.queue.IJobQueue;
 import gov.cms.dpc.queue.MemoryBatchQueue;
-import gov.cms.dpc.queue.exceptions.JobQueueFailure;
 import gov.cms.dpc.queue.models.JobQueueBatch;
 import gov.cms.dpc.testing.BufferedLoggerHandler;
 import jakarta.ws.rs.core.Response;
@@ -23,6 +22,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -169,7 +170,6 @@ public class JobResourceTest {
         final var groupID = UUID.randomUUID();
 
         final var jobUUID = queue.createExternalJob(buildJobQueueBatch(orgID, groupID, String.format(TEST_JOB_URL, groupID)), false);
-        final var batch = queue.getJobBatches(jobUUID).getFirst();
         final var jobID = jobUUID.toString();
 
         final List<String> fatalErrors = List.of("BCDA job aborted: downstream BFD service was unreachable after 3 retries");
@@ -178,8 +178,13 @@ public class JobResourceTest {
         when(client.jobStatus(jobID)).thenReturn(new OneEcosystemJobStatus(500, statusResponse));
 
         final var resource = new JobResource(queue, client, TEST_BASEURL);
-        JobQueueFailure exception = assertThrows(JobQueueFailure.class, () -> resource.checkJobStatus(organizationPrincipal, jobID));
-        assertEquals(String.format("Operation on Job(%s) Batch(%s) failed for reason: Batch failed", jobID, batch.getBatchID()), exception.getMessage());
+        final Response response = resource.checkJobStatus(organizationPrincipal, jobID);
+
+        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR_500, response.getStatus());
+        final OperationOutcome outcome = (OperationOutcome) response.getEntity();
+        assertAll(() -> assertEquals(1, outcome.getIssue().size()),
+                () -> assertEquals(OperationOutcome.IssueSeverity.ERROR, outcome.getIssueFirstRep().getSeverity()),
+                () -> assertEquals("The export service reported that the job failed", outcome.getIssueFirstRep().getDiagnostics()));
     }
 
     @Test
@@ -199,6 +204,31 @@ public class JobResourceTest {
         final Response response = resource.checkJobStatus(organizationPrincipal, jobID);
 
         assertEquals(HttpStatus.NOT_FOUND_404, response.getStatus());
+        final OperationOutcome outcome = (OperationOutcome) response.getEntity();
+        assertAll(() -> assertEquals(1, outcome.getIssue().size()),
+                () -> assertEquals(OperationOutcome.IssueSeverity.ERROR, outcome.getIssueFirstRep().getSeverity()),
+                () -> assertEquals("The export service did not recognize the job ID", outcome.getIssueFirstRep().getDiagnostics()));
+    }
+
+    @Test
+    void testJobStatusServiceUnreachable() {
+        final var organizationPrincipal = APITestHelpers.makeOrganizationPrincipal();
+        final var orgID = FHIRExtractors.getEntityUUID(organizationPrincipal.getOrganization().getId());
+        final var queue = new MemoryBatchQueue(100);
+
+        final var jobID = createAndSubmitExternalJob(queue, orgID).toString();
+
+        when(client.jobStatus(jobID)).thenThrow(new UncheckedIOException(new IOException("connection refused")));
+
+        final var resource = new JobResource(queue, client, TEST_BASEURL);
+        final Response response = resource.checkJobStatus(organizationPrincipal, jobID);
+
+        assertEquals(HttpStatus.BAD_GATEWAY_502, response.getStatus());
+        final OperationOutcome outcome = (OperationOutcome) response.getEntity();
+        assertAll(() -> assertEquals(1, outcome.getIssue().size()),
+                () -> assertEquals(OperationOutcome.IssueSeverity.ERROR, outcome.getIssueFirstRep().getSeverity()),
+                () -> assertTrue(outcome.getIssueFirstRep().getDiagnostics().contains("Unable to reach the export service to check job status")),
+                () -> assertTrue(outcome.getIssueFirstRep().getDiagnostics().contains("connection refused")));
     }
 
     @Test
@@ -208,8 +238,7 @@ public class JobResourceTest {
         final var queue = new MemoryBatchQueue(100);
         final var groupID = UUID.randomUUID();
 
-        final var jobUUID = queue.createExternalJob(buildJobQueueBatch(orgID, groupID, String.format(TEST_JOB_URL, groupID)),  false);
-        final var batch = queue.getJobBatches(jobUUID).getFirst();
+        final var jobUUID = queue.createExternalJob(buildJobQueueBatch(orgID, groupID, String.format(TEST_JOB_URL, groupID)), false);
         final var jobID = jobUUID.toString();
 
         OneEcosystemJobStatusResponse statusResponse = new OneEcosystemJobStatusResponse(Instant.now(), true, List.of(), List.of(), jobID);
@@ -217,9 +246,14 @@ public class JobResourceTest {
         when(client.jobStatus(jobID)).thenReturn(status);
 
         final var resource = new JobResource(queue, client, TEST_BASEURL);
+        final Response response = resource.checkJobStatus(organizationPrincipal, jobID);
 
-        JobQueueFailure exception = assertThrows(JobQueueFailure.class, () -> resource.checkJobStatus(organizationPrincipal, jobID));
-        assertEquals(String.format("Operation on Job(%s) Batch(%s) failed for reason: Export job returned unrecognized status code: %s", jobID, batch.getBatchID(), status.statusCode()), exception.getMessage());
+        assertEquals(HttpStatus.BAD_GATEWAY_502, response.getStatus());
+        final OperationOutcome outcome = (OperationOutcome) response.getEntity();
+        assertAll(() -> assertEquals(1, outcome.getIssue().size()),
+                () -> assertEquals(OperationOutcome.IssueSeverity.ERROR, outcome.getIssueFirstRep().getSeverity()),
+                () -> assertTrue(outcome.getIssueFirstRep().getDiagnostics().contains("The export service returned an unrecognized status code")),
+                () -> assertTrue(outcome.getIssueFirstRep().getDiagnostics().contains("503")));
     }
 
     @Test
@@ -292,5 +326,27 @@ public class JobResourceTest {
         final Response response = resource.getJobErrors(organizationPrincipal, UUID.randomUUID().toString());
 
         assertEquals(HttpStatus.NOT_FOUND_404, response.getStatus());
+    }
+
+    @Test
+    void testGetJobErrorsServiceUnreachable() {
+        final var organizationPrincipal = APITestHelpers.makeOrganizationPrincipal();
+        final var orgID = FHIRExtractors.getEntityUUID(organizationPrincipal.getOrganization().getId());
+        final var queue = new MemoryBatchQueue(100);
+        final var groupID = UUID.randomUUID();
+
+        final var jobID = queue.createExternalJob(buildJobQueueBatch(orgID, groupID, String.format(TEST_JOB_URL, groupID)), false).toString();
+
+        when(client.jobStatus(jobID)).thenThrow(new UncheckedIOException(new IOException("connection refused")));
+
+        final var resource = new JobResource(queue, client, TEST_BASEURL);
+        final Response response = resource.getJobErrors(organizationPrincipal, jobID);
+
+        assertEquals(HttpStatus.BAD_GATEWAY_502, response.getStatus());
+        final OperationOutcome outcome = (OperationOutcome) response.getEntity();
+        assertAll(() -> assertEquals(1, outcome.getIssue().size()),
+                () -> assertEquals(OperationOutcome.IssueSeverity.ERROR, outcome.getIssueFirstRep().getSeverity()),
+                () -> assertTrue(outcome.getIssueFirstRep().getDiagnostics().contains("Unable to reach the export service to fetch job errors")),
+                () -> assertTrue(outcome.getIssueFirstRep().getDiagnostics().contains("connection refused")));
     }
 }
