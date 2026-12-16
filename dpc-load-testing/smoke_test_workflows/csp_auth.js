@@ -114,7 +114,11 @@ export function checkCspAuthWorkflow(data) {
   // error=, which would otherwise end as a 200 on our own failure page.So this checks the final
   // URL as well as the status.
   if (__ENV.ENVIRONMENT !== 'local') {
-    const cspResponse = http.get(location, { redirects: 5 });
+    const cspResponse = http.get(location, {
+      redirects: 10,
+      headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' },
+    });
+
     const finalUrl = cspResponse.url || '';
 
     if (cspResponse.status !== 200) {
