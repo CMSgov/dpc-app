@@ -29,6 +29,7 @@ gem 'fhir_models'
 gem 'health_check'
 gem 'jbuilder', '~> 2.7'
 gem 'json-jwt', '>= 1.16.7'
+gem 'jwt', '>= 3.2.0'
 gem 'kaminari'
 gem 'lograge'
 gem 'lookbook', '>= 2.3.3' # install lookbook so it can be deployed in lower environments.
