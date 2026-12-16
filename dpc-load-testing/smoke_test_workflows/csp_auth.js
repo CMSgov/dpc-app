@@ -116,6 +116,13 @@ export function checkCspAuthWorkflow(data) {
   if (__ENV.ENVIRONMENT !== 'local') {
     const cspResponse = http.get(location, { redirects: 5 });
     const finalUrl = cspResponse.url || '';
+
+    if (cspResponse.status !== 200) {
+      console.error(
+        `${provider}: expected 200, got ${cspResponse.status} at ${finalUrl}`
+      );
+    }
+
     check(cspResponse, {
       [`${provider}: CSP serves its login page`]: res => res.status === 200,
       [`${provider}: CSP did not bounce back to portal`]: () =>
