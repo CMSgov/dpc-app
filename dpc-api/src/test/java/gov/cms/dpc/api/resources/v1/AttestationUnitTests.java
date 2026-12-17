@@ -48,7 +48,7 @@ public class AttestationUnitTests {
         logger.addAppender(listAppender);
         // Do all the things
         final IJobQueue mockQueue = Mockito.mock(IJobQueue.class);
-        final FileManager fileManager = new FileManager("/", mockQueue);
+        final FileManager fileManager = new FileManager("/", "/oneecosystem-data", mockQueue);
         final DataService dataService = new DataService(mockQueue, FhirContext.forDstu3(), "/", 1, fileManager);
         final IGenericClient mockClient = Mockito.mock(IGenericClient.class);
         final BlueButtonClient mockBfdClient = Mockito.mock(BlueButtonClient.class);

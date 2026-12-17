@@ -74,7 +74,7 @@ public class GroupResourceUnitTest {
     public void setUp() {
         MockitoAnnotations.openMocks(this);
         config.setLookBackExemptOrgs(new LinkedList<>());
-        fileManager = new FileManager("/", mockQueue);
+        fileManager = new FileManager("/", "/oneecosystem-data", mockQueue);
         dataService = new DataService(mockQueue, FhirContext.forDstu3(), "/", 1,  fileManager);
         resource = new GroupResource(dataService, attributionClient, "http://localhost:3002/v1", mockBfdClient, config);
     }

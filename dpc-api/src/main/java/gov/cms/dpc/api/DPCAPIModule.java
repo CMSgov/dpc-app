@@ -17,6 +17,7 @@ import gov.cms.dpc.api.jdbi.IpAddressDAO;
 import gov.cms.dpc.api.jdbi.PublicKeyDAO;
 import gov.cms.dpc.api.jdbi.TokenDAO;
 import gov.cms.dpc.api.resources.v1.*;
+import gov.cms.dpc.api.resources.r4.DataResource;
 import gov.cms.dpc.api.tasks.GenerateKeyPair;
 import gov.cms.dpc.api.tasks.keys.DeletePublicKey;
 import gov.cms.dpc.api.tasks.keys.ListPublicKeys;
@@ -25,10 +26,7 @@ import gov.cms.dpc.api.tasks.tokens.DeleteToken;
 import gov.cms.dpc.api.tasks.tokens.GenerateClientTokens;
 import gov.cms.dpc.api.tasks.tokens.ListClientTokens;
 import gov.cms.dpc.attribution.client.AttributionClient;
-import gov.cms.dpc.common.annotations.APIV1;
-import gov.cms.dpc.common.annotations.ExportPath;
-import gov.cms.dpc.common.annotations.JobTimeout;
-import gov.cms.dpc.common.annotations.ServiceBaseURL;
+import gov.cms.dpc.common.annotations.*;
 import gov.cms.dpc.common.hibernate.auth.DPCAuthHibernateBundle;
 import gov.cms.dpc.common.hibernate.auth.DPCAuthManagedSessionFactory;
 import gov.cms.dpc.fhir.configuration.ConnectionPoolConfiguration;
@@ -194,8 +192,8 @@ public class DPCAPIModule extends DropwizardAwareModule<DPCAPIConfiguration> {
 
     @Provides
     @Singleton
-    @Named("dataFileSizeCache")
-    public Cache<String, Long> provideDataFileSizeCache() {
+    @Named("dataFileMetadataCache")
+    public Cache<DataResource.FileVersion, DataResource.FileMetadata> provideDataFileMetadataCache() {
         return Caffeine.newBuilder()
                 .maximumSize(configuration().getDataFileSizeCacheMaxEntries())
                 .build();
@@ -205,6 +203,12 @@ public class DPCAPIModule extends DropwizardAwareModule<DPCAPIConfiguration> {
     @ExportPath
     public String provideExportPath() {
         return configuration().getExportPath();
+    }
+
+    @Provides
+    @OneEcosystemExportPath
+    public String provideOneEcoSystemExportPath() {
+        return configuration().getOneEcosystemExportPath();
     }
 
     @Provides

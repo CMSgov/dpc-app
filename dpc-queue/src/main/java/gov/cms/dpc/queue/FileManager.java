@@ -1,6 +1,7 @@
 package gov.cms.dpc.queue;
 
 import gov.cms.dpc.common.annotations.ExportPath;
+import gov.cms.dpc.common.annotations.OneEcosystemExportPath;
 import gov.cms.dpc.queue.models.JobQueueBatch;
 import gov.cms.dpc.queue.models.JobQueueBatchFile;
 import jakarta.inject.Inject;
@@ -15,9 +16,14 @@ import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.attribute.BasicFileAttributes;
+import java.nio.file.attribute.FileTime;
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.UUID;
 import java.util.zip.GZIPInputStream;
 
@@ -26,11 +32,14 @@ public class FileManager {
     private static final Logger logger = LoggerFactory.getLogger(FileManager.class);
 
     private final String fileLocation;
+    private final String oneEcosystemFileLocation;
     private final IJobQueue jobQueue;
 
     @Inject
-    public FileManager(@ExportPath String fileLocation, IJobQueue jobQueue) {
+    public FileManager(@ExportPath String fileLocation, @OneEcosystemExportPath String oneEcosystemFileLocation,
+                       IJobQueue jobQueue) {
         this.fileLocation = fileLocation;
+        this.oneEcosystemFileLocation = oneEcosystemFileLocation;
         this.jobQueue = jobQueue;
     }
 
@@ -40,10 +49,51 @@ public class FileManager {
         return getFile(organizationID, fileID, false);
     }
 
-    // v3 files are named *.ndjson and are also compressed, despite the name.  If this is ever fixed we can get rid
-    // of this method, or atleast simplify it
-    public FilePointer getV3File(UUID organizationID, String fileID) {
-        return getFile(organizationID, fileID, true);
+    // v3 files are named *.ndjson, but are always gzip compressed (despite not having a .gz file extension)
+    public V3FilePointer getV3File(UUID organizationID, String jobID, String fileID) {
+        // Make sure they didn't get cute with the file name
+        if (fileID.isBlank() || !Paths.get(fileID).getFileName().toString().equals(fileID)
+                || fileID.equals(".") || fileID.equals("..") || fileID.contains("\\")) {
+            throw new WebApplicationException("Invalid file name", Response.Status.NOT_FOUND);
+        }
+        final Path directory = getV3JobDirectory(organizationID, jobID);
+        final Path path = directory.resolve(fileID + ".ndjson");
+        final BasicFileAttributes attributes = getV3Attributes(path);
+        if (!attributes.isRegularFile()) {
+            throw new WebApplicationException("Cannot find file", Response.Status.NOT_FOUND);
+        }
+
+        return new V3FilePointer(path, UUID.fromString(jobID), attributes);
+    }
+
+    private Path getV3JobDirectory(UUID organizationID, String jobID) {
+        final UUID jobUUID;
+        try {
+            jobUUID = UUID.fromString(jobID);
+        } catch (IllegalArgumentException e) {
+            throw new WebApplicationException("Invalid job ID", Response.Status.NOT_FOUND);
+        }
+        final JobQueueBatch batch = jobQueue.getJobBatches(jobUUID).stream().findFirst()
+                .orElseThrow(() -> new WebApplicationException("Cannot find job", Response.Status.NOT_FOUND));
+        if (!organizationID.equals(batch.getOrgID()) || Boolean.FALSE.equals(batch.isV3())) {
+            throw new WebApplicationException("Cannot find job", Response.Status.NOT_FOUND);
+        }
+        final Path directory = Paths.get(oneEcosystemFileLocation).resolve(jobUUID.toString());
+        if (!getV3Attributes(directory).isDirectory()) {
+            throw new WebApplicationException("Cannot find export directory", Response.Status.NOT_FOUND);
+        }
+        return directory;
+    }
+
+    private BasicFileAttributes getV3Attributes(Path path) {
+        try {
+            return Files.readAttributes(path, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+        } catch (NoSuchFileException e) {
+            throw new WebApplicationException("Export file has been purged", e, Response.Status.GONE);
+        } catch (IOException e) {
+            logger.error("Unable to read export path {}", path, e);
+            throw new WebApplicationException("Cannot read export path", e, Response.Status.INTERNAL_SERVER_ERROR);
+        }
     }
 
     private FilePointer getFile(UUID organizationID, String fileID, boolean ndjsonIsCompressed) {
@@ -85,6 +135,57 @@ public class FileManager {
             jobQueueBatch.getStartTime().orElseThrow(() -> new IllegalStateException("Cannot find start time of completed job")),
             new File(path.toString()),
             compressed);
+    }
+
+    public static class V3FilePointer {
+
+        private final Path path;
+        private final UUID jobID;
+        private final BasicFileAttributes attributes;
+
+        public V3FilePointer(Path path, UUID jobID, BasicFileAttributes attributes) {
+            this.path = path;
+            this.jobID = jobID;
+            this.attributes = attributes;
+        }
+
+        public File getFile() {
+            return path.toFile();
+        }
+
+        public long getFileSize() {
+            return attributes.size();
+        }
+
+        public UUID getJobID() {
+            return jobID;
+        }
+
+        public OffsetDateTime getCreationTime() {
+            return attributes.lastModifiedTime().toInstant().atOffset(ZoneOffset.UTC);
+        }
+
+        public Object getFileKey() {
+            return attributes.fileKey();
+        }
+
+        public FileTime getLastModifiedTime() {
+            return attributes.lastModifiedTime();
+        }
+
+        public InputStream getUncompressedInputStream() throws IOException {
+            final InputStream fileStream = Files.newInputStream(path);
+            try {
+                return new GZIPInputStream(fileStream);
+            } catch (IOException e) {
+                try {
+                    fileStream.close();
+                } catch (IOException closeError) {
+                    e.addSuppressed(closeError);
+                }
+                throw e;
+            }
+        }
     }
 
     public static class FilePointer {

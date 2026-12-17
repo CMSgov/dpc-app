@@ -76,7 +76,7 @@ public abstract class AbstractSecureApplicationTest {
         return String.format("http://localhost:%d/v3/Admin", APPLICATION.getLocalPort());
     }
 
-    protected String getExportPath() { return APPLICATION.getConfiguration().getExportPath(); }
+    protected String getOneEcosystemExportPath() { return APPLICATION.getConfiguration().getOneEcosystemExportPath(); }
 
     @BeforeAll
     protected static void setup() throws Exception {
