@@ -66,6 +66,17 @@ public class FileManager {
         return new V3FilePointer(path, UUID.fromString(jobID), attributes);
     }
 
+    public V3FilePointer getHardcodedV3File() {
+        final String jobId = "135596";
+        final String fileId = "367e3f34-5056-4b61-b381-89465900c819";
+        Path directory = Paths.get(oneEcosystemFileLocation).resolve(jobId):
+        final Path path = directory.resolve(fileId + ".ndjson");
+        final BasicFileAttributes attributes = getV3Attributes(path);
+//        final Path path = Path.of("/app/oneecosystem-data/dpc/135596", "367e3f34-5056-4b61-b381-89465900c819.ndjson");
+        return new V3FilePointer(path, UUID.fromString("135596"), attributes);
+    }
+
+
     private Path getV3JobDirectory(UUID organizationID, String jobID) {
         final UUID jobUUID;
         try {

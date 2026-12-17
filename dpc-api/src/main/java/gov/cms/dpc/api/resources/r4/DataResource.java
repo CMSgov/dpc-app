@@ -10,6 +10,7 @@ import gov.cms.dpc.api.core.CompressibleStreamingOutput;
 import gov.cms.dpc.api.models.RangeHeader;
 import gov.cms.dpc.attribution.client.AttributionClient;
 import gov.cms.dpc.common.annotations.NoHtml;
+import gov.cms.dpc.common.annotations.Public;
 import gov.cms.dpc.common.utils.GzipUtil;
 import gov.cms.dpc.fhir.DPCIdentifierSystem;
 import gov.cms.dpc.fhir.r4.FHIRExtractors;
@@ -114,6 +115,28 @@ public class DataResource {
                 .header(HttpHeaders.LAST_MODIFIED, filePointer.getCreationTime().toInstant().toEpochMilli())
                 .header(HttpHeaders.ACCEPT_RANGES, ACCEPTED_RANGE_VALUE)
                 .build();
+    }
+
+    @Path("/debug/hardcodedfile")
+    @GET
+    @Public
+    public Response downloadHardcodedFile(@HeaderParam(HttpHeaders.RANGE) RangeHeader rangeHeader,
+            @HeaderParam(HttpHeaders.IF_NONE_MATCH) Optional<String> fileChecksum,
+            @HeaderParam(HttpHeaders.IF_MODIFIED_SINCE) Optional<String> modifiedHeader,
+            @HeaderParam(HttpHeaders.ACCEPT_ENCODING) Optional<String> acceptEncoding) {
+        final FileManager.V3FilePointer filePointer = this.manager.getHardcodedV3File();
+        final String fileID = filePointer.getFile().getName();
+        ensureFileExists(filePointer);
+        final FileMetadata metadata = getFileMetadata(fileID, filePointer);
+        final Response response = buildDefaultResponse(fileID, filePointer, metadata, false);
+
+        final CacheControl cacheControl = new CacheControl();
+            cacheControl.setNoCache(true);
+            cacheControl.setNoStore(true);
+        Response.ResponseBuilder responseBuilder = Response.fromResponse(response)
+            .cacheControl(cacheControl);
+
+        return responseBuilder.build();
     }
 
     @Path("/{jobID}/{fileID}.ndjson")
