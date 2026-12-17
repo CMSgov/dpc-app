@@ -43,10 +43,12 @@ RSpec.describe Core::Modal::ModalComponent, type: :component do
     expect(page).to have_button(no_message)
   end
 
-  it 'should have modal id' do
+  it 'should have modal ids' do
     render_inline(component)
 
     expect(page).to have_css("##{modal_id}")
+    expect(page).to have_css("##{modal_id}-heading")
+    expect(page).to have_css("##{modal_id}-description")
   end
 
   it 'should have plain text for yes action' do
