@@ -12,6 +12,7 @@ import gov.cms.dpc.aggregation.service.*;
 import gov.cms.dpc.aggregation.tasks.TruncateDatabase;
 import gov.cms.dpc.common.annotations.ExportPath;
 import gov.cms.dpc.common.annotations.JobTimeout;
+import gov.cms.dpc.common.annotations.OneEcosystemExportPath;
 import gov.cms.dpc.common.hibernate.consent.DPCConsentManagedSessionFactory;
 import gov.cms.dpc.common.jdbi.ConsentDAO;
 import gov.cms.dpc.fhir.hapi.ContextUtils;
@@ -89,6 +90,13 @@ public class AggregationAppModule extends DropwizardAwareModule<DPCAggregationCo
     @ExportPath
     public String provideExportPath() {
         return configuration().getExportPath();
+    }
+
+    // Will never be used by aggregation, but the FileManager asks for it so we have to have something
+    @Provides
+    @OneEcosystemExportPath
+    public String provideOneEcosystemExportPath(@ExportPath String exportPath) {
+        return "fake_path";
     }
 
     @Provides
