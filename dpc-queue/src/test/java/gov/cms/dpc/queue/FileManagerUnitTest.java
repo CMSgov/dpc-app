@@ -28,7 +28,7 @@ import static org.mockito.Mockito.*;
 
 class FileManagerUnitTest {
 	private final String exportPath = "/tmp";
-	private final String oneEcosystemExportPath = exportPath + "/oneecosystem-data";
+	private final String oneEcosystemExportPath = exportPath + "/oneecosystem-data/dpc";
 	private final String fileId = "fileId";
 	private final UUID organizationID = UUID.randomUUID();
 	private final UUID batchID = UUID.randomUUID();
