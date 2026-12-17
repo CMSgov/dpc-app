@@ -36,7 +36,7 @@ jobs:
             skip: ${{ inputs.env == 'prod' }}
           - service: web-portal
             script_params: web-portal-v9-pub-https web-portal frontend v9
-            skip: ${{ inputs.env == 'sandbox' }}
+            skip: ${{ inputs.env == 'dev' || inputs.env == 'sandbox' }}
           - service: async-portal
             script_params: none async-portal frontend v9
             skip: ${{ inputs.env == 'sandbox' }}
