@@ -9,8 +9,9 @@ import { URL } from 'https://jslib.k6.io/url/1.0.0/index.js';
 // Expected authorize-request shape per CSP, derived from config/csp.yml and
 // the manual verification scripts in scripts/csp_test_scripts.
 const csps = {
+  // sandbox will need to be added here once the new portal is deployed there
   clear: {
-    envs: ['local'], // Testing
+    envs: ['local', 'dev', 'test', 'prod'],
     authorizePath: '/integrations/oauth2/auth',
     scope: 'openid',
   },
@@ -114,26 +115,23 @@ export function checkCspAuthWorkflow(data) {
   // CSP's own login page (200). A rejected client config bounces back to our callback with
   // error=, which would otherwise end as a 200 on our own failure page. So this checks the final
   // URL as well as the status.
-  if (__ENV.ENVIRONMENT !== 'local') {
-    const cspResponse = http.get(location, {
-      redirects: 10,
-    });
+  
+  // CLEAR returns 403 for k6's default User-Agent (k6/x.y.z).
+  // Send a header with a custom User-Agent and Accept header on requests to third-party CSPs.
+  const cspResponse = http.get(location, {
+    headers: {
+      'User-Agent': 'DPC-smoke-test/1.0',
+      'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+    },
+  });
 
-    const finalUrl = cspResponse.url || '';
+  const finalUrl = cspResponse.url || '';
 
-    // ONLY FOR TESTING
-    if (cspResponse.status !== 200) {
-      console.error(
-        `${provider}: expected 200 from final CSP redirect but got ${cspResponse.status}`
-      );
-    }
-
-    check(cspResponse, {
-      [`${provider}: CSP serves its login page`]: res => res.status <= 400,
-      [`${provider}: CSP did not bounce back to portal`]: () =>
-        !finalUrl.startsWith(expectedCallbackHosts[__ENV.ENVIRONMENT]) && !finalUrl.includes('error='),
-    });
-  }
+  check(cspResponse, {
+    [`${provider}: CSP serves its login page`]: res => res.status === 200,
+    [`${provider}: CSP did not bounce back to portal`]: () =>
+      !finalUrl.startsWith(expectedCallbackHosts[__ENV.ENVIRONMENT]) && !finalUrl.includes('error='),
+  });
 }
 
 function portalHost() {
