@@ -11,11 +11,13 @@ invite_emails = {
   login_dot_gov: {
     'dev' => 'luke+lowerenvtesting@verdance.co',
     'test' => 'luke+lowerenvtesting@verdance.co',
+    'sandbox' => 'luke+lowerenvtesting@verdance.co',
     'prod' => nil
   },
   id_me: {
     'dev' => 'luke+lowerenvtesting@verdance.co',
     'test' => 'luke+lowerenvtesting@verdance.co',
+    'sandbox' => 'luke+lowerenvtesting@verdance.co',
     'prod' => nil
   }
 }

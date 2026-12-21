@@ -11,18 +11,18 @@ import { URL } from 'https://jslib.k6.io/url/1.0.0/index.js';
 const csps = {
   // sandbox will need to be added here once the new portal is deployed there
   clear: {
-    envs: ['local', 'dev', 'test', 'prod'],
+    envs: ['local', 'dev', 'test', 'sandbox', 'prod'],
     authorizePath: '/integrations/oauth2/auth',
     scope: 'openid',
   },
   id_me: {
-    envs: ['local', 'dev', 'test', 'prod'],
+    envs: ['local', 'dev', 'test', 'sandbox','prod'],
     authorizePath: '/oauth/authorize',
     scope: 'openid http://idmanagement.gov/ns/assurance/ial/2/aal/2/cms-dpc',
   },
   login_dot_gov: {
     // Login.gov is not checked in prod yet; add 'prod' here once it's rolled out.
-    envs: ['local', 'dev', 'test'],
+    envs: ['local', 'dev', 'test', 'sandbox',],
     authorizePath: '/openid_connect/authorize',
     scope: 'openid email all_emails profile social_security_number',
     acrValues: 'urn:acr.login.gov:verified-facial-match-required',
