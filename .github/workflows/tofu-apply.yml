@@ -8,6 +8,11 @@ on:
         description: AWS environment
         required: true
         type: string
+      run-plan-only:
+        description: Run tofu plan without apply command applying terraform changes
+        required: false
+        type: boolean
+        default: true
   workflow_dispatch:
     inputs:
       environment:
@@ -19,9 +24,14 @@ on:
           - test
           - sandbox
           - prod
+      run-plan-only:
+        description: Run tofu plan without apply command applying terraform changes
+        required: false
+        type: boolean
+        default: true
 
 concurrency:
-  group: tofu-plan-or-apply-${ inputs.environment }
+  group: tofu-plan-or-apply-${{ inputs.environment }}
 
 defaults:
   run:
@@ -37,7 +47,7 @@ jobs:
       id-token: write
     runs-on: >-
       codebuild-dpc-app${{
-        contains(fromJSON('["prod", "sandbox"]'), inputs.env) && '-prod' || '-non-prod'
+        contains(fromJSON('["prod", "sandbox"]'), inputs.environment) && '-prod' || '-non-prod'
       }}-${{ github.run_id }}-${{ github.run_attempt }}
     env:
       APP: dpc
@@ -57,9 +67,14 @@ jobs:
       - name: Setup stdout-to-cw-logs
         uses: $/.github/actions/config-stdout-to-cw-logs
 
-      - name: tofu apply - config
+      - name: tofu plan - config
         working-directory: ops/services/10-config/
         run: |
           tofu init -var env=$ENV -reconfigure | "$STDOUT_TO_CWLOGS_SCRIPT"
           tofu plan -var env=$ENV -out=tfplan | "$STDOUT_TO_CWLOGS_SCRIPT"
+
+      - name: tofu apply - config
+        if: ${{ !inputs.run-plan-only }}
+        working-directory: ops/services/10-config/
+        run: |
           tofu apply tfplan | "$STDOUT_TO_CWLOGS_SCRIPT"

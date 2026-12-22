@@ -100,6 +100,7 @@ jobs:
       contents: read
     with:
       environment: ${{ inputs.env }}
+      run-plan-only: false
     secrets: inherit
   deploy:
     name: Deploy
