@@ -22,6 +22,8 @@
 /dpc/dev/web-admin/github_app_id: ENC[AES256_GCM,data:LekPf2yqLV8FM0AX06E1c9QdSS0=,iv:CeCPlxG6koZ7OWReFdpVb6UrsOlveHpXZav9ur7WSjo=,tag:Ss9UjcCHl49o5BsEks1NYQ==,type:str]
 #ENC[AES256_GCM,data:ouvV+475wzxSwDpknF4Ww3g4jDs511eEPZ8jZqswhAsfdWE8Pg1arh2BZkNW1oyLcomhgvYCjltV,iv:bp95PD8DU5pUfp44XrrE84KopZwx5zNIE1j9hsIW6Do=,tag:T53rMztdejJoo+8V5yR/OA==,type:comment]
 /dpc/dev/web-admin/internal_auth_provider: ENC[AES256_GCM,data:7RDPIhN+,iv:q8/dQUZUZR0dJOx23VxSKqAqpa1g9bpmQoBBZjggRw8=,tag:jcdtntR2ZQedEAYTMfWjpw==,type:str]
+#ENC[AES256_GCM,data:2NmT3nbQy7qoViUCA0fWcDqNBQaxPg6QZs+ywSJmKEoOPoBrS7WdO99DG2KZij7fdh0c5sSKnA==,iv:W/4Tw4U+D3fY79i8lOSUmMipe1sb0H4T90zaZ4NRghk=,tag:DJQOJ/kT/4kyEkaihWMZtA==,type:comment]
+/dpc/dev/web-portal/cms_idm_oauth_token_path: ENC[AES256_GCM,data:g7sLAZbdEu1jiBdQu5fi83CXUTeVqBPf+GHenf4jqBYv+R8fKQ==,iv:6JOMZMbO3HxZTjg+0d/5ReA4Zxs8eQ5ujlkauZ/MzRg=,tag:rAd8HpyONUaxx3bjuHfeMA==,type:str]
 #ENC[AES256_GCM,data:Yb5wxy7MzROdEO0hgNrcHiRKuGHGUUQy5+5OZwFc2TMk6l1gp/zOUqXOe0hXorhxny4=,iv:GPAmoqPhwXCbWHIRC4uMVER0b/pF4AymzQVSh4kMnng=,tag:WZ8m5dtSNzy6DhWVsgcM4w==,type:comment]
 /dpc/dev/web-portal/cpi_api_gw_client_secret: ENC[AES256_GCM,data:vnODLfOa2bmeKbl/tcMuGVoEgw7hc70SM5djigjeJkahpiF/URJqFg==,iv:9b/1VmgySj7WAQtY+ty3190RfOU0Pwst/7tWaMI7qcg=,tag:Zp4dE3k0ZIsD28I2y5FhnQ==,type:str]
 #ENC[AES256_GCM,data:ouSUmSq2OvXlRm5yuBc8mNO2zO6d9KKQCh5SyJdbWzMz/QJYJ0BQUQJkeDPMxNP4J9CU3lDDLw==,iv:HBMO4b2DKoaCa0f/5WjGdqfkmZiI4RoRMSICSNbolu4=,tag:e0hSP9MmDEBJUBjWc28N1Q==,type:comment]

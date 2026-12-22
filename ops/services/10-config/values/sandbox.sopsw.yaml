@@ -16,6 +16,7 @@
 /dpc/sandbox/web-admin/github_app_id: ENC[AES256_GCM,data:pFt508/XsncQJZD0rsiUpswcuQw=,iv:SaPWT6LN5kDRsPUnTfLfn8blzkZY+mAe4PypJXDxNmo=,tag:gNT6q41sjR+oSt09Qnwdtg==,type:str]
 /dpc/sandbox/web-admin/github_app_secret: ENC[AES256_GCM,data:Ara4AjGilzFyeF/xFTV15C1VbGSIW0bRs+vEngct9U9+NFyFSn1xhw==,iv:lOuQQORqpFnG8X+i1zeoG6l4w1Ddao3+iHGw7AAVTjQ=,tag:5WosA2xH2Z7ytYMVdngmGg==,type:str]
 /dpc/sandbox/web-admin/internal_auth_provider: ENC[AES256_GCM,data:OGBn1Sgt,iv:WGKV9fMMHmu/bSbiBgZB0gUUC7d0c0AmlPNAfZl4xfw=,tag:PiOldalgmv70gr0hcIC19g==,type:str]
+/dpc/sandbox/web-portal/cms_idm_oauth_token_path: ENC[AES256_GCM,data:MzoZ44b18VU5siJ+DOPG/KYfL4zCuWTVIuXQdWC3pdLw3acsKg==,iv:UnvcwJw6c/hiUUxHAMZUS1ZB3oO9avT59kGM50JZH3A=,tag:YVY66SIhEDDrs+8YxLDvXg==,type:str]
 /dpc/sandbox/web-portal/cpi_api_gw_client_id: ENC[AES256_GCM,data:K71lyMmyeGVn7AEuX7iLCeMbgg0=,iv:vpdBjyub1h+5pNVeGTXmFIyM2LjxXfpdfLyITQ2WKUw=,tag:F3N3pVfDdgLgDkxeNv9pLA==,type:str]
 /dpc/sandbox/web-portal/cpi_api_gw_client_secret: ENC[AES256_GCM,data:7gc3nMnEorEH2DApGk/ErBjGg+8yaJTwDHFd0vVxkKXceFswYniFjg==,iv:n4s/EzXioBeOrVenZUHK8DGpKGJ/dqzspoVDGDfzW1Y=,tag:WucbrPsZ287qAr/hYOlcEw==,type:str]
 /dpc/sandbox/web-portal/github_app_id: ENC[AES256_GCM,data:7jHhfkY=,iv:dQcT475GU1uHGF+EzSTzqWrVxLy1FmxfLj1rqTjEPQs=,tag:9JyIxrIzCYda/U3SMPtoNQ==,type:str]
