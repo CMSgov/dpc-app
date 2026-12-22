@@ -3,6 +3,7 @@ package gov.cms.dpc.oneecosystem;
 import ca.uhn.fhir.context.FhirContext;
 import com.google.inject.Provides;
 import com.google.inject.name.Named;
+import gov.cms.dpc.common.annotations.OneEcosystemExportPath;
 import gov.cms.dpc.oneecosystem.client.MockOneEcosystemClient;
 import gov.cms.dpc.oneecosystem.client.OneEcosystemClient;
 import gov.cms.dpc.oneecosystem.client.OneEcosystemClientImpl;
@@ -21,11 +22,11 @@ public class OneEcosystemClientModule<T extends Configuration & OneEcosystemBund
 
     @Provides
     @Singleton
-    public OneEcosystemClient provideOneEcosystemClient(@Named("r4") FhirContext fhirContext) {
+    public OneEcosystemClient provideOneEcosystemClient(@Named("r4") FhirContext fhirContext,
+                                                         @OneEcosystemExportPath String exportPath) {
         OneEcosystemClientConfiguration clientConfiguration = configuration().getOneEcosystemClientConfiguration();
-        Path exportPath = Path.of(configuration().getExportPath());
         return clientConfiguration.isUseMock()
-            ? new MockOneEcosystemClient(exportPath)
+            ? new MockOneEcosystemClient(Path.of(exportPath))
             : new OneEcosystemClientImpl(clientConfiguration, fhirContext);
     }
 }

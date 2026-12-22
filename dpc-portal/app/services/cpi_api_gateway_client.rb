@@ -11,11 +11,13 @@ class CpiApiGatewayClient
     client_id = ENV.fetch('CPI_API_GW_CLIENT_ID', nil)
     client_secret = ENV.fetch('CPI_API_GW_CLIENT_SECRET', nil)
     cms_idm_url = ENV.fetch('CMS_IDM_OAUTH_URL', nil)
+    cms_idm_token_path = ENV.fetch('CMS_IDM_OAUTH_TOKEN_PATH',
+                                   '/oauth2/uniquetoken/v1/token')
     @cpi_api_gateway_url = ENV.fetch('CPI_API_GW_BASE_URL', nil)
     @cpi_api_gateway_url += '/' unless @cpi_api_gateway_url.end_with?('/')
     @client = OAuth2::Client.new(client_id, client_secret,
                                  site: cms_idm_url,
-                                 token_url: '/oauth2/aus2151jb0hszrbLU297/v1/token',
+                                 token_url: cms_idm_token_path,
                                  ssl: { verify: env != 'local' })
     fetch_token
   end

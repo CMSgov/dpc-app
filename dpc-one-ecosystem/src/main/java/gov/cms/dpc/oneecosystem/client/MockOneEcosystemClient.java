@@ -1,28 +1,29 @@
 package gov.cms.dpc.oneecosystem.client;
 
+import gov.cms.dpc.common.utils.GzipUtil;
 import gov.cms.dpc.oneecosystem.models.OneEcosystemExportRequest;
 import gov.cms.dpc.oneecosystem.models.OneEcosystemExportResponse;
 import gov.cms.dpc.oneecosystem.models.OneEcosystemJobStatus;
 import gov.cms.dpc.oneecosystem.models.OneEcosystemJobStatusOutput;
 import gov.cms.dpc.oneecosystem.models.OneEcosystemJobStatusResponse;
 
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
-import java.util.UUID;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.zip.GZIPOutputStream;
+import java.util.UUID;
 
 public class MockOneEcosystemClient implements OneEcosystemClient {
 
     private static final int POLL_RETRIES_BEFORE_FILE_DOWNLOAD = 2;
     private static final String[] ALL_RESOURCE_TYPES = {"Patient", "Coverage", "ExplanationOfBenefit"};
+
+    public static final String TEST_PATIENT_EXPORT_FAILURE = "9S99SS9SS99";
+    public static final String TEST_PATIENT_EXPORT_UNREACHABLE = "8B88BB8BB88";
 
     private final Path exportPath;
     private final Map<String, MockJob> jobs = new HashMap<>();
@@ -44,6 +45,12 @@ public class MockOneEcosystemClient implements OneEcosystemClient {
      */
     @Override
     public synchronized OneEcosystemExportResponse export(OneEcosystemExportRequest request) {
+        if (request.mbis().contains(TEST_PATIENT_EXPORT_UNREACHABLE)) {
+            throw new UncheckedIOException(new IOException("Mock OneEcosystem is unreachable"));
+        } else if (request.mbis().contains(TEST_PATIENT_EXPORT_FAILURE)) {
+            return new OneEcosystemExportResponse(500, null);
+        }
+
         final String jobId = UUID.randomUUID().toString();
         final String jobUrl = "https://localhost:3002/api/v3/jobs/" + jobId;
         final List<String> resourceTypes = request.resourceTypes().isEmpty()
@@ -95,24 +102,10 @@ public class MockOneEcosystemClient implements OneEcosystemClient {
 
     private void writeNdjsonFiles(MockJob job) {
         try {
-            Files.createDirectories(exportPath);
-            byte[] ndjson = "{\"foo\": \"bar\"}\n"
-                .getBytes(StandardCharsets.UTF_8);
-
+            Path jobDirectory = Files.createDirectories(exportPath.resolve(job.jobId));
             for (String resourceType : job.resourceTypes) {
                 String filename = job.jobId + "-" + resourceType + ".ndjson";
-
-                // write unzipped
-                try (FileOutputStream output = new FileOutputStream(exportPath + "/" + filename)) {
-                    output.write(ndjson);
-                }
-                // write gzipped
-                try (
-                    FileOutputStream fos = new FileOutputStream(exportPath + "/" + filename + ".gz");
-                    GZIPOutputStream output = new GZIPOutputStream(fos)
-                ) {
-                    output.write(ndjson);
-                }
+                Files.write(jobDirectory.resolve(filename), GzipUtil.compress("{\"foo\": \"bar\"}\n"));
             }
         } catch (IOException e) {
             throw new UncheckedIOException("Unable to write mock export file", e);

@@ -22,6 +22,8 @@
 /dpc/dev/web-admin/github_app_id: ENC[AES256_GCM,data:LekPf2yqLV8FM0AX06E1c9QdSS0=,iv:CeCPlxG6koZ7OWReFdpVb6UrsOlveHpXZav9ur7WSjo=,tag:Ss9UjcCHl49o5BsEks1NYQ==,type:str]
 #ENC[AES256_GCM,data:ouvV+475wzxSwDpknF4Ww3g4jDs511eEPZ8jZqswhAsfdWE8Pg1arh2BZkNW1oyLcomhgvYCjltV,iv:bp95PD8DU5pUfp44XrrE84KopZwx5zNIE1j9hsIW6Do=,tag:T53rMztdejJoo+8V5yR/OA==,type:comment]
 /dpc/dev/web-admin/internal_auth_provider: ENC[AES256_GCM,data:7RDPIhN+,iv:q8/dQUZUZR0dJOx23VxSKqAqpa1g9bpmQoBBZjggRw8=,tag:jcdtntR2ZQedEAYTMfWjpw==,type:str]
+#ENC[AES256_GCM,data:2NmT3nbQy7qoViUCA0fWcDqNBQaxPg6QZs+ywSJmKEoOPoBrS7WdO99DG2KZij7fdh0c5sSKnA==,iv:W/4Tw4U+D3fY79i8lOSUmMipe1sb0H4T90zaZ4NRghk=,tag:DJQOJ/kT/4kyEkaihWMZtA==,type:comment]
+/dpc/dev/web-portal/cms_idm_oauth_token_path: ENC[AES256_GCM,data:g7sLAZbdEu1jiBdQu5fi83CXUTeVqBPf+GHenf4jqBYv+R8fKQ==,iv:6JOMZMbO3HxZTjg+0d/5ReA4Zxs8eQ5ujlkauZ/MzRg=,tag:rAd8HpyONUaxx3bjuHfeMA==,type:str]
 #ENC[AES256_GCM,data:Yb5wxy7MzROdEO0hgNrcHiRKuGHGUUQy5+5OZwFc2TMk6l1gp/zOUqXOe0hXorhxny4=,iv:GPAmoqPhwXCbWHIRC4uMVER0b/pF4AymzQVSh4kMnng=,tag:WZ8m5dtSNzy6DhWVsgcM4w==,type:comment]
 /dpc/dev/web-portal/cpi_api_gw_client_secret: ENC[AES256_GCM,data:vnODLfOa2bmeKbl/tcMuGVoEgw7hc70SM5djigjeJkahpiF/URJqFg==,iv:9b/1VmgySj7WAQtY+ty3190RfOU0Pwst/7tWaMI7qcg=,tag:Zp4dE3k0ZIsD28I2y5FhnQ==,type:str]
 #ENC[AES256_GCM,data:ouSUmSq2OvXlRm5yuBc8mNO2zO6d9KKQCh5SyJdbWzMz/QJYJ0BQUQJkeDPMxNP4J9CU3lDDLw==,iv:HBMO4b2DKoaCa0f/5WjGdqfkmZiI4RoRMSICSNbolu4=,tag:e0hSP9MmDEBJUBjWc28N1Q==,type:comment]
@@ -82,6 +84,7 @@
 /dpc/dev/web-portal/idp_id_me_client_id: ENC[AES256_GCM,data:K2Ea8o+Nx9KHywvP5CcaTv5NX2aA6ar+pNn9ek0l/d4=,iv:z8Vbc09pSnaALu4alVy9fixmIN8THqgqk8q18EbND3M=,tag:+cQm2QHIBl9Q3V6XRTb0RA==,type:str]
 /dpc/dev/web-portal/idp_id_me_client_secret: ENC[AES256_GCM,data:puRMpXcPqkt4dID2D740DIM9fCB+QzfmLE1RKNCIPt0=,iv:M3PkMAawerxrJ/jvdmzlqlMJ4ebLDjYrd829YBDodyc=,tag:t5BR8T819YCZhAzvN8vZ5g==,type:str]
 /dpc/dev/web-portal/clear_idp_host: ENC[AES256_GCM,data:41Yb2AfPAQsFUA994EmI1ukFHlk=,iv:2t8AS/0Ow8kT1lgIIjmVoXv5g0mSa7IL5FEoi8v95Dw=,tag:Oh8sN3EUXK/fxsKpHi0jVw==,type:str]
+/dpc/dev/web-portal/clear_idp_issuer_host: ENC[AES256_GCM,data:9Y075cQlOIsNB/MU2q5iQsa2BLof2RC9bsLDkQ==,iv:aKuGJzwsDkP3UnUsakkq2oQqyDp9wqX1+IM+NO48vMI=,tag:FVd16CJeHh6M0+Ylh9bh+w==,type:str]
 /dpc/dev/web-portal/clear_idp_client_id: ENC[AES256_GCM,data:Xi0duMscmkwOELx51uuYNxscZJxSTk9J5oXPVU7jZjPd2uxY,iv:MwDciWYomT2GdoRBGz/VJCKyF3POXgB8gcR3xGnMkWA=,tag:VCAZoEEcX9TK0wvuuxLQhg==,type:str]
 /dpc/dev/web-portal/clear_idp_client_secret: ENC[AES256_GCM,data:GajiHnmNaGK5CKNSb39J2QhZshibnh6k50g=,iv:7XZi752EnDojzqPnGVoHQ+PS1lm9lkqvYQDrrIH6ogc=,tag:j5VUBU9CgcV+DXTPNkEQ6Q==,type:str]
 /dpc/dev/web-portal/clear_idp_api_key: ENC[AES256_GCM,data:+QSZsRiPjshZTthiltuz9vDIh1VWKIShLQutm4QzvrZV9u+MzzmZznI=,iv:vS4pZdsbF1ZUv1nFZiGQ/3j9FPpLwDUVu8e0gLP9u8A=,tag:a8urHwM+/6RSeVwLG2uDcg==,type:str]
@@ -89,17 +92,17 @@
 /dpc/dev/web-portal/login_dot_gov_client_private_key: ENC[AES256_GCM,data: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,iv:vDQ/0CWZiZXKWLGPtlygRtC4B6yxc8JLH+eYbSJArJc=,tag:OrOVcSirebXGfSPXPKcqfg==,type:str]
 /dpc/dev/oneecosystem/client_id: ENC[AES256_GCM,data:tUXhRZA1cUwrs/ggaLa/bm0Hp0v+u+xPbrYfr61b3si4L4D/,iv:1bEa22moSebxuolu79t7IJYmP+47zaJGUGHbD/5thIE=,tag:6Lo5pZz4WqhXJmO0frE5wQ==,type:str]
 /dpc/dev/oneecosystem/client_secret: ENC[AES256_GCM,data:r8bmFMkBfRjormcJQEm4TZbTaiYuKbngxVzRVXyyjiOjzArjnTaIrFBLslH1CmTMEnb65lXO48ISzAWUxH7LDM0oYe0ODxpVjUj/Ij22Oow=,iv:5suigdCciOOjZ0Hc04k90H32t9zjJLg/GaU11K7Ku1c=,tag:6D5s6BkvYbLZjEhVqOvtAw==,type:str]
-/dpc/dev/oneecosystem/api_host: ENC[AES256_GCM,data:CaSngIesQw3Jwl8qvsgDog==,iv:ujJ9AdM7SL0+aQ3Dpf2pEp4AUUl0FTcdU71d9V2BseE=,tag:kYXc2eOEJ4/2I7G5uwqjVg==,type:str]
 /dpc/dev/oneecosystem/privatelink_service_name: ENC[AES256_GCM,data:ABz1GlFs0XFGb3usukssHzqmUD/bKeuw0Ttugao0Pfw1qypFhqc/L76bbcChLLKHMRtQkpJ3qw==,iv:D+0wEZemBGtBSf5EdNi6Cd5LkanI2mUVQ9jBDlbPJg8=,tag:bygeUs5jrZ+3+9nffMO7eg==,type:str]
+/dpc/dev/oneecosystem/shared_export_bucket_arn: ENC[AES256_GCM,data:BsgBXCLG35x1BMwibGdkBDGd77/FmWVDLkGBDPKT0rLOYD+viKmS1x/L6QC93W9HluZpbFPBPsi76kf3EiouKhPVlLfw59oA,iv:/E+eCnhv6kj+ogayVJCFu5dmw4e8b3LNCf2+yMcwTwM=,tag:1N0G4iPvZ/wYFBy7H573hw==,type:str]
 sops:
   kms:
     - arn: arn:aws:kms:us-east-1:${ACCOUNT_ID}:alias/dpc-dev
+      aws_profile: ""
       created_at: "2026-02-20T19:09:37Z"
       enc: AQICAHismtCAtko+TQJBE/pdMqv3WvqE/AmIVjhgPvLljnfjBQHzIljzRUn3smSUNJGL/RGGAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMtr7M1mLUyBEBjs0XAgEQgDsjPESigGX/BAiHPlYOezs1ZaEkSWtzjPS0ZtK0CXiFQkh0dSwR8p0K53ZCWqFiynqJHVVwmZ2KgZD/FQ==
-      aws_profile: ""
     - arn: arn:aws:kms:us-west-2:${ACCOUNT_ID}:alias/dpc-dev
+      aws_profile: ""
       created_at: "2026-02-20T19:15:06Z"
       enc: AQICAHjUYk3DOcG6fkclufQJqQUroy8Eo3FuLjlFT0LsTfOaOAHCmFUy+knZV3SMoCESn9dWAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMAU3fQSGUz7jJyJKOAgEQgDv2jA/gfa9bYXske+Yv3NDam8WwVct6mMUQEj5pQr4b1EAj/aWFX6vEPDGIFTP9jq4UmkXoVQE73GdXZg==
-      aws_profile: ""
   unencrypted_regex: /nonsensitive/
   version: 3.13.3

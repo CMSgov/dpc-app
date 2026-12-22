@@ -2,7 +2,6 @@ package gov.cms.dpc.api.resources.r4;
 
 import ca.uhn.fhir.context.FhirContext;
 import ca.uhn.fhir.rest.client.api.IGenericClient;
-import gov.cms.dpc.api.r4.APITestHelpers;
 import gov.cms.dpc.api.r4.AbstractSecureApplicationTest;
 import gov.cms.dpc.fhir.DPCIdentifierSystem;
 import gov.cms.dpc.testing.APIAuthHelpers;
@@ -14,22 +13,22 @@ import org.hl7.fhir.r4.model.Organization;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
-import java.net.HttpURLConnection;
-import java.net.URISyntaxException;
-import java.net.URL;
+import java.net.*;
+import java.nio.charset.StandardCharsets;
 import java.util.*;
 
+import static gov.cms.dpc.api.r4.APITestHelpers.ORGANIZATION_NPI;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-public class AdminResourceTest extends AbstractSecureApplicationTest{
+public class AdminResourceTest extends AbstractSecureApplicationTest {
 
     private final FhirContext fhirContext = FhirContext.forR4();
 
     @Test
     void testNoGoldenMacaroon() throws IOException, URISyntaxException {
         UUID orgID1 = UUID.randomUUID();
-        URL url = new URL(getBaseURL() + "/Admin/Organization/?ids=id|"+ orgID1);
-        System.out.println("admin organization search url: " + url);
+        String encodedPipe = URLEncoder.encode("|", StandardCharsets.UTF_8);
+        URL url = new URI(getBaseURL() + "/Admin/Organization/?ids=id" + encodedPipe + orgID1).toURL();
         HttpURLConnection conn = (HttpURLConnection) url.openConnection();
         conn.setRequestMethod(HttpMethod.GET);
         conn.setRequestProperty(HttpHeaders.CONTENT_TYPE, "application/fhir+json");
@@ -47,7 +46,7 @@ public class AdminResourceTest extends AbstractSecureApplicationTest{
         IGenericClient client = APIAuthHelpers.buildAdminClient(fhirContext, getAdminResourceURL(), GOLDEN_MACAROON, false);
 
         Map<String, List<String>> searchParams = new HashMap<>();
-        searchParams.put("npis", Collections.singletonList(DPCIdentifierSystem.NPPES.getSystem() + "|" + APITestHelpers.ORGANIZATION_NPI));
+        searchParams.put("npis", Collections.singletonList(DPCIdentifierSystem.NPPES.getSystem() + "|" + ORGANIZATION_NPI));
 
         final Bundle orgBundle = client
                 .search()
@@ -61,16 +60,6 @@ public class AdminResourceTest extends AbstractSecureApplicationTest{
         assertEquals(1, orgs.size());
 
         Organization org = (Organization) orgs.getFirst().getResource();
-        assertEquals(APITestHelpers.ORGANIZATION_NPI, org.getIdentifierFirstRep().getValue());
-    }
-
-    @Override
-    protected String getBaseURL() {
-        return super.getBaseURL().replaceFirst("/v1$", "/v3");
-    }
-
-    @Override
-    protected String getAdminResourceURL() {
-        return super.getAdminResourceURL().replaceFirst("/v1/Admin$", "/v3/Admin");
+        assertEquals(ORGANIZATION_NPI, org.getIdentifierFirstRep().getValue());
     }
 }

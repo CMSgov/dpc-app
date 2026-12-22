@@ -2,9 +2,9 @@ package gov.cms.dpc.api.resources.r4;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import gov.cms.dpc.api.r4.AbstractSecureApplicationTest;
 import gov.cms.dpc.api.models.CollectionResponse;
 import gov.cms.dpc.api.models.KeySignature;
+import gov.cms.dpc.api.r4.AbstractSecureApplicationTest;
 import gov.cms.dpc.testing.APIAuthHelpers;
 import gov.cms.dpc.testing.KeyType;
 import gov.cms.dpc.testing.models.KeyView;
@@ -169,7 +169,7 @@ class KeyResourceTest extends AbstractSecureApplicationTest {
 
     @Test
     @SuppressWarnings("unchecked")
-    public void testRejectEccKey() throws NoSuchAlgorithmException, IOException {
+    void testRejectEccKey() throws NoSuchAlgorithmException, IOException {
         KeyPair eccKeyPair = APIAuthHelpers.generateKeyPair(KeyType.ECC);
         String publicKeyStr = APIAuthHelpers.generatePublicKey(eccKeyPair.getPublic());
         KeySignature keySig = new KeySignature(publicKeyStr, "");

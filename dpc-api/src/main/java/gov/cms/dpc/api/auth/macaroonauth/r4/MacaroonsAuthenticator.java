@@ -1,14 +1,15 @@
 package gov.cms.dpc.api.auth.macaroonauth.r4;
 
 import gov.cms.dpc.api.auth.DPCAuthCredentials;
-import gov.cms.dpc.api.auth.r4.OrganizationPrincipal;
 import gov.cms.dpc.api.auth.annotations.PathAuthorizer;
+import gov.cms.dpc.api.auth.r4.OrganizationPrincipal;
 import gov.cms.dpc.attribution.client.AttributionClient;
 import gov.cms.dpc.attribution.client.search.PatientSearch;
-import gov.cms.dpc.fhir.DPCResourceType;
+import gov.cms.dpc.attribution.client.search.RosterSearch;
 import io.dropwizard.auth.Authenticator;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.NotFoundException;
+import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.IdType;
 import org.hl7.fhir.r4.model.Organization;
 
@@ -34,28 +35,31 @@ public class MacaroonsAuthenticator implements Authenticator<DPCAuthCredentials,
             return Optional.of(principal);
         }
 
-        if (pathAuthorizer.type() == DPCResourceType.Organization) {
-            return organization.getId().equals("Organization/" + credentials.getPathValue())
+        final String pathValue = credentials.getPathValue();
+        return switch (pathAuthorizer.type()) {
+            case Organization -> organization.getId().equals("Organization/" + pathValue)
                     ? Optional.of(principal) : Optional.empty();
-        }
 
-        if (pathAuthorizer.type() == DPCResourceType.Practitioner) {
-            final UUID practitionerId = UUID.fromString(credentials.getPathValue());
-            if (client.searchPractitioners(principal.getID(), practitionerId).getEntry().isEmpty()) {
-                throw new NotFoundException("Practitioner not found");
-            }
-            return Optional.of(principal);
-        }
+            case Practitioner -> requireResource(
+                    client.searchPractitioners(principal.getID(), UUID.fromString(pathValue)),
+                    principal, "Practitioner");
 
-        if (pathAuthorizer.type() == DPCResourceType.Patient) {
-            final UUID patientId = UUID.fromString(credentials.getPathValue());
-            if (client.searchPatients(new PatientSearch(patientId, null, principal.getID(), null, null, null))
-                    .getEntry().isEmpty()) {
-                throw new NotFoundException("Patient not found");
-            }
-            return Optional.of(principal);
-        }
+            case Patient -> requireResource(
+                    client.searchPatients(new PatientSearch(UUID.fromString(pathValue), null, principal.getID(), null, null, null)),
+                    principal, "Patient");
 
-        throw new IllegalStateException("No v3 path authorization for " + pathAuthorizer.type());
+            case Group -> requireResource(
+                    client.searchRosters(new RosterSearch(UUID.fromString(pathValue), principal.getID(), null, null)),
+                    principal, "Roster");
+
+            default -> throw new IllegalStateException("No v3 path authorization for " + pathAuthorizer.type());
+        };
+    }
+
+    private Optional<OrganizationPrincipal> requireResource(Bundle bundle, OrganizationPrincipal principal, String resourceName) {
+        if (bundle.getEntry().isEmpty()) {
+            throw new NotFoundException(resourceName + " not found");
+        }
+        return Optional.of(principal);
     }
 }

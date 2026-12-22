@@ -6,6 +6,7 @@ import jakarta.ws.rs.Path;
 @Path("/v3")
 public class BaseResource {
     private final GroupResource groupResource;
+    private final JobResource jobResource;
     private final DataResource dataResource;
     private final OrganizationResource organizationResource;
     private final PractitionerResource practitionerResource;
@@ -18,6 +19,7 @@ public class BaseResource {
     @Inject
     public BaseResource(
         GroupResource groupResource,
+        JobResource jobResource,
         DataResource dataResource,
         OrganizationResource organizationResource,
         PractitionerResource practitionerResource,
@@ -28,6 +30,7 @@ public class BaseResource {
         AdminResource adminResource
     ) {
         this.groupResource = groupResource;
+        this.jobResource = jobResource;
         this.dataResource = dataResource;
         this.organizationResource = organizationResource;
         this.practitionerResource = practitionerResource;
@@ -41,6 +44,11 @@ public class BaseResource {
     @Path("/Group")
     public GroupResource groupOperations() {
         return groupResource;
+    }
+
+    @Path("/Job")
+    public JobResource jobOperations() {
+        return jobResource;
     }
 
     @Path("/Data")

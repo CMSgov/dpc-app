@@ -1,23 +1,20 @@
 package gov.cms.dpc.api.r4;
 
 import ca.uhn.fhir.context.FhirContext;
+import ca.uhn.fhir.context.support.DefaultProfileValidationSupport;
 import ca.uhn.fhir.parser.IParser;
 import ca.uhn.fhir.rest.api.MethodOutcome;
-import ca.uhn.fhir.context.support.DefaultProfileValidationSupport;
 import ca.uhn.fhir.rest.client.api.IGenericClient;
 import ca.uhn.fhir.rest.client.api.ServerValidationModeEnum;
 import ca.uhn.fhir.rest.client.interceptor.LoggingInterceptor;
 import ca.uhn.fhir.rest.gclient.IUpdateExecutable;
 import ca.uhn.fhir.validation.FhirValidator;
+import gov.cms.dpc.api.auth.OrganizationAuthValueFactoryProvider;
 import gov.cms.dpc.api.auth.r4.OrganizationPrincipal;
 import gov.cms.dpc.api.exceptions.JsonParseExceptionMapper;
 import gov.cms.dpc.fhir.DPCIdentifierSystem;
 import gov.cms.dpc.fhir.DPCResourceType;
-import gov.cms.dpc.fhir.dropwizard.handlers.exceptions.DataFormatExceptionMapper;
-import gov.cms.dpc.fhir.dropwizard.handlers.exceptions.DefaultFHIRExceptionMapper;
-import gov.cms.dpc.fhir.dropwizard.handlers.exceptions.HAPIExceptionMapper;
-import gov.cms.dpc.fhir.dropwizard.handlers.exceptions.JerseyExceptionMapper;
-import gov.cms.dpc.fhir.dropwizard.handlers.exceptions.PersistenceExceptionMapper;
+import gov.cms.dpc.fhir.dropwizard.handlers.exceptions.*;
 import gov.cms.dpc.fhir.dropwizard.handlers.r4.BundleHandler;
 import gov.cms.dpc.fhir.dropwizard.handlers.r4.FHIRHandler;
 import gov.cms.dpc.fhir.validations.dropwizard.InjectingConstraintValidatorFactory;
@@ -27,7 +24,6 @@ import gov.cms.dpc.testing.APIAuthHelpers;
 import gov.cms.dpc.testing.factories.r4.FHIRPatientBuilder;
 import gov.cms.dpc.testing.factories.r4.FHIRPractitionerBuilder;
 import gov.cms.dpc.testing.utils.MBIUtil;
-import gov.cms.dpc.api.auth.OrganizationAuthValueFactoryProvider;
 import io.dropwizard.testing.DropwizardTestSupport;
 import io.dropwizard.testing.junit5.ResourceExtension;
 import jakarta.validation.Validation;
@@ -41,18 +37,8 @@ import org.glassfish.jersey.test.grizzly.GrizzlyWebTestContainerFactory;
 import org.hl7.fhir.common.hapi.validation.support.InMemoryTerminologyServerValidationSupport;
 import org.hl7.fhir.common.hapi.validation.support.ValidationSupportChain;
 import org.hl7.fhir.common.hapi.validation.validator.FhirInstanceValidator;
-import org.hl7.fhir.r4.model.CodeableConcept;
-import org.hl7.fhir.r4.model.Coding;
-import org.hl7.fhir.r4.model.Enumerations;
-import org.hl7.fhir.r4.model.IdType;
-import org.hl7.fhir.r4.model.Organization;
-import org.hl7.fhir.r4.model.Patient;
-import org.hl7.fhir.r4.model.Practitioner;
-import org.hl7.fhir.r4.model.Provenance;
-import org.hl7.fhir.r4.model.Reference;
-import org.hl7.fhir.r4.model.Bundle;
-import org.hl7.fhir.r4.model.Parameters;
 import org.hl7.fhir.instance.model.api.IBaseResource;
+import org.hl7.fhir.r4.model.*;
 import ru.vyarus.dropwizard.guice.module.context.SharedConfigurationState;
 
 import java.io.IOException;
@@ -60,12 +46,7 @@ import java.io.InputStream;
 import java.sql.Date;
 import java.time.Instant;
 import java.time.ZoneOffset;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -108,7 +89,7 @@ public class APITestHelpers {
     }
 
     public static ResourceExtension buildResourceExtension(FhirContext context, List<Object> resources,
-                                                            List<Object> providers, boolean validation) {
+                                                           List<Object> providers, boolean validation) {
         FHIRHandler fhirHandler = new FHIRHandler(context);
         var builder = ResourceExtension.builder()
                 .setRegisterDefaultExceptionMappers(false)
@@ -237,10 +218,6 @@ public class APITestHelpers {
         executable.execute();
     }
 
-    public static Patient createPatientResource(String organizationID) {
-        return createPatientResource(MBIUtil.generateMBI(), organizationID);
-    }
-
     public static Patient createPatientResource(String mbi, String organizationID) {
         return FHIRPatientBuilder.newBuild()
                 .withMbi(mbi)
@@ -263,7 +240,7 @@ public class APITestHelpers {
 
     public static Provenance createProvenance(String orgId, String practitionerId, List<String> patientIds) {
         if (patientIds.isEmpty()) {
-            throw new IllegalArgumentException("R4 Provenance requires at least one patient target");
+            throw new IllegalArgumentException("At least one patient is required to create a Provenance");
         }
 
         final Coding reasonCoding = new Coding().setSystem("http://hl7.org/fhir/v3/ActReason").setCode("TREAT");
@@ -287,5 +264,11 @@ public class APITestHelpers {
             provenance.addTarget(new Reference(new IdType("Patient", new IdType(patientId).getIdPart())));
         }
         return provenance;
+    }
+
+    public static Patient createPatientWithMbi(String mbi) {
+        Patient patient = new Patient();
+        patient.addIdentifier().setSystem(DPCIdentifierSystem.MBI.getSystem()).setValue(mbi);
+        return patient;
     }
 }
