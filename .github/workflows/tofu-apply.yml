@@ -41,7 +41,7 @@ env:
   TENV_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
 jobs:
-  apply:
+  update-sops:
     permissions:
       contents: read
       id-token: write
@@ -73,8 +73,8 @@ jobs:
           tofu init -var env=$ENV -reconfigure | "$STDOUT_TO_CWLOGS_SCRIPT"
           tofu plan -var env=$ENV -out=tfplan | "$STDOUT_TO_CWLOGS_SCRIPT"
 
-      - name: tofu apply - config
+      - name: tofu apply invalid plan... should fail
         if: ${{ !inputs.run-plan-only }}
         working-directory: ops/services/10-config/
         run: |
-          tofu apply tfplan | "$STDOUT_TO_CWLOGS_SCRIPT"
+          tofu apply "invalidplanname" | "$STDOUT_TO_CWLOGS_SCRIPT"
