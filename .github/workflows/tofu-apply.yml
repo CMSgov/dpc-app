@@ -9,7 +9,7 @@ on:
         required: true
         type: string
       run-plan-only:
-        description: Run tofu plan without apply command applying terraform changes
+        description: Run tofu plan without applying changes
         required: false
         type: boolean
         default: true
@@ -25,7 +25,7 @@ on:
           - sandbox
           - prod
       run-plan-only:
-        description: Run tofu plan without apply command applying terraform changes
+        description: Run tofu plan without applying changes
         required: false
         type: boolean
         default: true
