@@ -1,7 +1,7 @@
 PATH
   remote: vendor/api_client
   specs:
-    api_client (0.2.3)
+    api_client (0.2.4)
       active_model_serializers
       activemodel (~> 8.1.4)
       macaroons
@@ -506,7 +506,7 @@ GEM
     ruby-lsp-rspec (0.1.29)
       ruby-lsp (~> 0.26.0)
     ruby-progressbar (1.13.0)
-    rubyzip (3.5.0)
+    rubyzip (3.9.0)
     sassc (2.4.0)
       ffi (~> 1.9)
     sassc-rails (2.1.2)
