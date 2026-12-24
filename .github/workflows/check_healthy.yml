@@ -8,6 +8,14 @@ on:
         required: true
         type: 'string'
         default: 'dev'
+  workflow_dispatch:
+    inputs:
+      env:
+        description: AWS environment to check
+        required: true
+        type: choice
+        options: [dev, test, sandbox, prod]
+        default: 'dev'
 
 jobs:
   wait-for-services:
