@@ -86,7 +86,11 @@ public class OneEcosystemClientImpl implements OneEcosystemClient {
         factory.setHttpClient(httpClient);
         this.fhirClient = factory.newGenericClient(this.apiBaseUri.toString());
 
-        requestToken();
+        try {
+            requestToken();
+        } catch (Exception e) {
+            logger.warn("Unable to retrieve OE token during startup; will retry on next request", e);
+        }
     }
 
     /**

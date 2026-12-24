@@ -11,6 +11,39 @@ bootstrap_config() {
   aws s3 sync "s3://$bucket" config/
 }
 
+configure_one_ecosystem_truststore() {
+  [ -n "${ONE_ECOSYSTEM_CA_CERTIFICATE_CHAIN:-}" ] || return 0
+
+  truststore_dir="/tmp/dpc-api-cacerts"
+  truststore="$truststore_dir/cacerts"
+  mkdir -p "$truststore_dir"
+  rm -f "$truststore_dir"/*.pem
+
+  # Preserve public CAs
+  cp "$JAVA_HOME/lib/security/cacerts" "$truststore"
+  chmod 755 "$truststore_dir"
+  chmod 644 "$truststore"
+
+  # This sucks but makes it available to java
+  printf '%s\n' "$ONE_ECOSYSTEM_CA_CERTIFICATE_CHAIN" |
+    awk -v dir="$truststore_dir" '
+      /-----BEGIN CERTIFICATE-----/ { file = dir "/ca-" ++count ".pem" }
+      file { print > file }
+      /-----END CERTIFICATE-----/ { close(file); file = "" }
+      END { if (!count || file != "") exit 1 }
+    '
+
+  for certificate in "$truststore_dir"/*.pem; do
+    JAVA_TOOL_OPTIONS='' keytool -importcert -noprompt \
+      -alias "one-ecosystem-${certificate##*/}" \
+      -file "$certificate" -keystore "$truststore" -storepass changeit
+  done
+
+  rm "$truststore_dir"/*.pem
+
+  export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:+$JAVA_TOOL_OPTIONS }-Djavax.net.ssl.trustStore=$truststore -Djavax.net.ssl.trustStorePassword=changeit"
+}
+
 if [ -n "$JACOCO" ]; then
   JACOCO="-javaagent:/org.jacoco.agent-runtime.jar=destfile=/jacoco-report/jacoco-it.exec"
 else
@@ -39,6 +72,8 @@ echo "Exporting env file ${ENV_FILE}"
 . "$ENV_FILE"
 set +o allexport
 
+configure_one_ecosystem_truststore
+
 CONF_FILE="/app/resources/application.yml"
 
 if [ $DB_MIGRATION -eq 1 ]; then
@@ -64,4 +99,4 @@ if [ -d "/tmp/ddprof_nobody" ]; then chown nobody:nobody /tmp/ddprof_nobody; fi
 
 echo "Running server via entrypoint as nobody!"
 # Note: -E preserves "most" env variables, but not all.  Ones deemed sensitive, like ENV need to be passed explicitly.
-exec sudo -E ENV=$ENV -u nobody ${CMDLINE} "$@" ${CONF_FILE}
+exec sudo -E -u nobody ENV="$ENV" JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:-}" ${CMDLINE} "$@" "${CONF_FILE}"
