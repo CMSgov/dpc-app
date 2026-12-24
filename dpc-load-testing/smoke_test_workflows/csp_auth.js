@@ -33,6 +33,7 @@ const expectedCallbackHosts = {
   local: 'http://localhost:3100',
   dev: 'https://portal.dev.dpc.cmscloud.local',
   test: 'https://portal.test.dpc.cmscloud.local',
+  sandbox: 'https://portal.sandbox.dpc.cmscloud.local',
   prod: 'https://portal.dpc.cms.gov',
 };
 
