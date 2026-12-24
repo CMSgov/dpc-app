@@ -37,7 +37,10 @@ RUN gem install foreman
 # CVE-2026-38969 is for webrick, which is only used in our fake_cpi_gateway client and never exposed to the outside
 # world.  There's currently no fix, and the recommended solution is to remove or disable it.  That would break
 # the fake_cpi_gateway, though, so we can't do that.
-RUN bundle exec bundle audit update && bundle exec bundle audit check --ignore CVE-2026-38969
+# CVE-2026-152881 is for css_parser, a transitive dependency of lookbook. Lookbook is only mounted in dev/test
+# (config/routes.rb) and css_parser never receives user-supplied CSS. There's currently no patched version
+# (affects all releases through 3.6.0), so we ignore it until one is available.
+RUN bundle exec bundle audit update && bundle exec bundle audit check --ignore CVE-2026-38969 CVE-2026-152881
 
 # Copy the code, test the app, and build the assets pipeline
 COPY /dpc-portal /dpc-portal
