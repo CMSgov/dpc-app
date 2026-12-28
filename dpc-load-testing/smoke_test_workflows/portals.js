@@ -14,7 +14,7 @@ const portals = {
            signInPath: 'users/sign_in',
            protectedPath: 'organizations/foo/edit',
            signInText: 'Log in' },
-  'portal': { envs: ['local', 'dev', 'test', 'sandbox'],
+  'portal': { envs: ['local', 'dev', 'test'],
               signInPath: 'users/sign_in',
               protectedPath: 'organizations',
               signInText: 'Sign in' },
