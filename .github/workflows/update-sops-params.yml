@@ -1,5 +1,5 @@
-name: DPC - Set SSM Params
-run-name: DPC - Set SSM Params ${{ inputs.environment }}
+name: DPC - Update SOPS Parameters
+run-name: DPC - Update SOPS Parameters ${{ inputs.environment }}
 
 on:
   workflow_call:

@@ -94,7 +94,7 @@ jobs:
   update-sops:
     name: 'Update sops parameters'
     needs: validate-inputs
-    uses: ./.github/workflows/tofu-apply.yml
+    uses: ./.github/workflows/update-sops-params.yml
     permissions:
       id-token: write
       contents: read
