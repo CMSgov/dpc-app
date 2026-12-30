@@ -9,7 +9,6 @@ import { URL } from 'https://jslib.k6.io/url/1.0.0/index.js';
 // Expected authorize-request shape per CSP, derived from config/csp.yml and
 // the manual verification scripts in scripts/csp_test_scripts.
 const csps = {
-  // sandbox will need to be added here once the new portal is deployed there
   clear: {
     envs: ['local', 'dev', 'test', 'sandbox', 'prod'],
     authorizePath: '/integrations/oauth2/auth',
